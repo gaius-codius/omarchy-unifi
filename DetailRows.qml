@@ -152,8 +152,10 @@ Column {
         id: openMark
         anchors.right: parent.right
         anchors.baseline: detailValue.baseline
+        // No `width: visible ? implicitWidth : 0` as on `copiedMark`: the value
+        // anchors to this mark only when it is visible, and on an always-shown
+        // Text that binding is reported as a loop.
         visible: detailRow.linked
-        width: visible ? implicitWidth : 0
         text: "Show \u203a"
         color: copyArea.containsMouse ? root.foreground : root._tertiary
         font.family: root.fontFamily
