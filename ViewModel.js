@@ -1080,9 +1080,14 @@ function copyableValue(value) {
 
 // Every row carries the field, whether or not it has anything in it, so the
 // view can bind one name and never test for its presence (REQ-014).
+// Also defaults `target`: non-empty on a row that OPENS something rather than
+// copying — today only a device's "Clients" row, whose target is the device id
+// the Clients page is then filtered to. One defaulting pass so `DetailRows` can
+// compare both against "" without guarding for `undefined`.
 function withCopy(rows) {
   for (let i = 0; i < rows.length; i++) {
     if (typeof rows[i].copy !== "string") rows[i].copy = ""
+    if (typeof rows[i].target !== "string") rows[i].target = ""
   }
   return rows
 }
@@ -1159,6 +1164,12 @@ function clientCountText(counts, id, truncated) {
   return count + " or more — the client list is truncated"
 }
 
+function clientLinkTarget(counts, id) {
+  if (typeof id !== "string" || id === "") return ""
+  const raw = own(counts || {}, id)
+  return typeof raw === "number" && raw > 0 ? id : ""
+}
+
 function uniqueSorted(values) {
   const out = values.slice(0)
   out.sort(function (a, b) {
@@ -1224,8 +1235,13 @@ function deviceDetail(device, context) {
       // point this is the only interesting number it has; for a switch it is
       // the difference between "eight ports up" and "eight ports up carrying
       // one client each".
+      //
+      // Clicking it opens the Clients page filtered to this device. Offered
+      // only when at least one listed client sits behind it: a link whose only
+      // destination is an empty list is a dead end dressed as a way in.
       { key: "clients", label: "Clients",
-        value: clientCountText(clientCounts, entry.id, ctx.clientsTruncated === true) },
+        value: clientCountText(clientCounts, entry.id, ctx.clientsTruncated === true),
+        target: clientLinkTarget(clientCounts, entry.id) },
       // `fraction` draws a bar behind the figure. Percentages are the one
       // kind of number here with a known ceiling, so they are the only rows
       // that get one; `null` whenever the figure is unknown, so a missing
@@ -1581,10 +1597,15 @@ function clientListModel(snapshot, ui) {
   const total = typeof counts.clients === "number" ? counts.clients : listed.length
   const term = searchTerm(options.search)
   const type = typeof options.type === "string" ? options.type : ""
+  // The device the page is scoped to, by id — set from a device's "Clients"
+  // row. It shares the chooser with `type` (see `clientFilterChips`).
+  const scope = typeof options.uplink === "string" ? options.uplink : ""
   const nowWall = typeof options.nowWall === "number" ? options.nowWall : null
   const names = uplinkNames(data.devices || [])
+  const scopeName = scope === "" ? "" : uplinkNameFor(names, scope)
   const rows = []
   for (let i = 0; i < listed.length; i++) {
+    if (scope !== "" && (listed[i] || {}).uplinkDeviceId !== scope) continue
     const uplink = uplinkNameFor(names, (listed[i] || {}).uplinkDeviceId)
     const row = browseClientRow(listed[i], uplink, nowWall)
     // The RAW type, matched exactly — `row.typeText` is the rendered word and
@@ -1596,16 +1617,17 @@ function clientListModel(snapshot, ui) {
   }
   // "no wired clients" rather than "no clients", the same way the Devices page
   // names the role it was filtered to.
-  const clientNoun = type === "" ? "clients"
+  const typedNoun = type === "" ? "clients"
     : lowerOf(clientTypeWord(type)) + " clients"
+  const clientNoun = scope === "" ? typedNoun : typedNoun + " via " + scopeName
   return {
     rows: rows,
     listed: listed.length,
     total: total,
     matched: rows.length,
     searchText: term,
-    filterValue: type,
-    filterChips: clientTypeChips(listed),
+    filterValue: scope !== "" ? UPLINK_FILTER_PREFIX + scope : type,
+    filterChips: clientFilterChips(listed, scope, scopeName),
     truncated: total > listed.length,
     truncationText: truncationText(listed.length, total, "client"),
     emptyText: rows.length === 0
@@ -1700,6 +1722,36 @@ function roleChips(counts) {
 // does. Known types come first in the order `CLIENT_TYPE_WORD` declares them,
 // so the chips do not reshuffle between polls as the client list changes;
 // anything else follows, sorted, for the same reason.
+// A device scope rides on the Clients page's one chooser as a chip of its own,
+// "via <device>", rather than as a second row: one condition on the page, shown
+// the way the type filter already is, and "All" clears it. Its value carries a
+// prefix no controller type can collide with in practice, and `clientFilterFor`
+// is the one place that reads it back.
+//
+// The chip exists only while the scope is on. It is reached by clicking a
+// device's "Clients" row, not chosen here, so offering every device on the site
+// as a chip would be a chooser nobody asked for.
+const UPLINK_FILTER_PREFIX = "uplink:"
+
+function clientFilterChips(clients, scope, scopeName) {
+  const chips = clientTypeChips(clients)
+  if (typeof scope !== "string" || scope === "") return chips
+  const chip = { value: UPLINK_FILTER_PREFIX + scope, label: "via " + scopeName }
+  if (chips.length === 0) return [{ value: "", label: "All" }, chip]
+  return [chips[0], chip].concat(chips.slice(1))
+}
+
+// A Clients chip value, split back into the two axes the panel holds. The two
+// are exclusive through the chooser: picking a type drops the device scope, and
+// picking the device drops the type.
+function clientFilterFor(value) {
+  const text = typeof value === "string" ? value : ""
+  if (text.indexOf(UPLINK_FILTER_PREFIX) === 0) {
+    return { type: "", uplink: text.slice(UPLINK_FILTER_PREFIX.length) }
+  }
+  return { type: text, uplink: "" }
+}
+
 function clientTypeChips(clients) {
   const list = clients || []
   const present = {}
@@ -2475,6 +2527,7 @@ function build(input) {
     clientList: clientListModel(snapshot, {
       search: browse.clientSearch,
       type: browse.type,
+      uplink: browse.uplink,
       expandedId: browse.expandedClientId,
       nowWall: nowWall
     })
@@ -2651,6 +2704,7 @@ if (typeof module !== "undefined") module.exports = {
   connectedText: connectedText,
   deviceListModel: deviceListModel,
   clientListModel: clientListModel,
+  clientFilterFor: clientFilterFor,
   truncationText: truncationText,
   roleChips: roleChips,
   nextFilter: nextFilter,

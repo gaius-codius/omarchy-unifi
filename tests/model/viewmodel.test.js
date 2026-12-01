@@ -3527,3 +3527,52 @@ test("REQ-008a: a gateway's identity names the model only when the name does not
   assert.strictEqual(rows[1].identityText, "Garage  ·  UCG-Ultra")
   assert.strictEqual(rows[2].identityText, "Edge")
 })
+
+// A device's "Clients" detail row opens the Clients page scoped to that device.
+test("device Clients row links to the Clients page scoped to that device", () => {
+  const ap = device({ id: "ap", name: "Office AP", roles: ["accessPoint"] })
+  const sw = device({ id: "sw", name: "Core switch", roles: ["switch"] })
+  const clients = [
+    client({ id: "1", name: "laptop", type: "WIRELESS", uplinkDeviceId: "ap" }),
+    client({ id: "2", name: "phone", type: "WIRELESS", uplinkDeviceId: "ap" }),
+    client({ id: "3", name: "nas", type: "WIRED", uplinkDeviceId: "sw" })
+  ]
+  const snapshot = snapshotWith([ap, sw, device({ id: "idle", name: "Idle" })], clients)
+
+  // The link: the device id on the row with clients, nothing on one without.
+  const rowOf = (id) => ViewModel.deviceListModel(snapshot, { expandedId: id })
+    .expandedDetail.rows.find((r) => r.key === "clients")
+  assert.strictEqual(rowOf("ap").target, "ap")
+  assert.strictEqual(rowOf("ap").value, "2")
+  assert.strictEqual(rowOf("idle").target, "")
+  assert.strictEqual(rowOf("idle").value, "none")
+  // Every other row carries an empty target, so DetailRows never reads undefined.
+  for (const row of ViewModel.deviceListModel(snapshot, { expandedId: "ap" })
+    .expandedDetail.rows) {
+    assert.strictEqual(typeof row.target, "string", row.key)
+  }
+
+  // The scoped page: only that device's clients, and a chip saying so.
+  const scoped = ViewModel.clientListModel(snapshot, { uplink: "ap" })
+  assert.deepStrictEqual(scoped.rows.map((r) => r.id), ["1", "2"])
+  assert.strictEqual(scoped.filterValue, "uplink:ap")
+  assert.deepStrictEqual(scoped.filterChips.map((c) => c.label),
+    ["All", "via Office AP", "Wired", "Wireless"])
+  assert.strictEqual(scoped.filterChips[1].value, "uplink:ap")
+
+  // Search still narrows inside the scope, and the empty sentence names it.
+  const missed = ViewModel.clientListModel(snapshot, { uplink: "ap", search: "nas" })
+  assert.strictEqual(missed.rows.length, 0)
+  assert.strictEqual(missed.emptyText, "No clients via Office AP match \"nas\".")
+
+  // Unscoped, nothing changes.
+  const all = ViewModel.clientListModel(snapshot, {})
+  assert.strictEqual(all.rows.length, 3)
+  assert.strictEqual(all.filterValue, "")
+  assert.ok(!all.filterChips.some((c) => c.value.indexOf("uplink:") === 0))
+
+  // A chip value splits back into the panel's two axes, exclusively.
+  assert.deepStrictEqual(ViewModel.clientFilterFor("uplink:ap"), { type: "", uplink: "ap" })
+  assert.deepStrictEqual(ViewModel.clientFilterFor("WIRED"), { type: "WIRED", uplink: "" })
+  assert.deepStrictEqual(ViewModel.clientFilterFor(""), { type: "", uplink: "" })
+})
