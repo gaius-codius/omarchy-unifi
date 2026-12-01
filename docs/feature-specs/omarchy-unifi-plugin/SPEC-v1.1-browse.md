@@ -337,6 +337,18 @@ Clients view. When `clients[]` is truncated that count is a **floor** and must
 say so, and a floor of zero must not render as "none" (BIZ-003 — absent is
 unknown, never none).
 
+*Amended by SPEC-AMD-14, 2026-12-02:* **the client count opens that device's
+clients.** Activating it (a click, or `c` while the device is open) opens the
+Clients page scoped to the clients whose `uplinkDeviceId` is this device, with
+the page's search and type filter cleared. It is offered only when the count is
+above zero. The scope shows on the Clients chooser as a "via <device>" chip
+after "All" (the name shortened to 24 characters), and it is exclusive with the
+type filter: choosing a type, "All", or cycling `f` past it clears it, as does
+Overview's "Connected clients" row and closing the panel. A scope whose device
+is gone from a complete device list is dropped; on a truncated list it holds
+and reads "via an unlisted device". Still a count on this page and never the
+names (REQ-B20): the names stay on the Clients page.
+
 In the same amendment the port table drops its **speed** column (`maxSpeedMbps`
 remains in the envelope; the protocol below is unchanged), renders `state` as
 words rather than as the API enum, and the **radio table becomes a single
@@ -401,6 +413,10 @@ a bare key alongside `/` and `r` rather than a new focus stop, so **the Tab
 order above is unchanged**. Wrapping and not clamping, unlike the page keys:
 `f` is the filter's only keyboard route, and clamped it would strand the user
 on the last role with only the mouse to undo it.
+
+*Amended by SPEC-AMD-14, 2026-12-02:* on Devices, with a device open, `c` opens
+that device's clients — the keyboard route to its client count. Another bare
+key, so the Tab order is unchanged; the legend names it on Devices only.
 
 *Corrected 2026-09-10.* Hover moves the focus ring **only when the pointer
 moved**. Pointing at a row puts the panel cursor on it and takes the focus stop,

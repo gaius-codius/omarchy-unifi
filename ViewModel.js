@@ -1082,8 +1082,8 @@ function copyableValue(value) {
 // view can bind one name and never test for its presence (REQ-014).
 // Also defaults `target`: non-empty on a row that OPENS something rather than
 // copying — today only a device's "Clients" row, whose target is the device id
-// the Clients page is then filtered to. One defaulting pass so `DetailRows` can
-// compare both against "" without guarding for `undefined`.
+// the Clients page is then filtered to. One defaulting pass, so a detail built
+// here always carries both as strings.
 function withCopy(rows) {
   for (let i = 0; i < rows.length; i++) {
     if (typeof rows[i].copy !== "string") rows[i].copy = ""
@@ -1162,6 +1162,16 @@ function clientCountText(counts, id, truncated) {
   if (!truncated) return count === 0 ? "none" : String(count)
   if (count === 0) return "unknown — the client list is truncated"
   return count + " or more — the client list is truncated"
+}
+
+// The open device's link to its clients, or "" — what `c` follows (REQ-B15),
+// read from the same row the pointer clicks so the two cannot disagree.
+function clientsLinkOf(detail) {
+  const rows = detail && detail.rows ? detail.rows : []
+  for (let i = 0; i < rows.length; i++) {
+    if (rows[i].key === "clients") return rows[i].target || ""
+  }
+  return ""
 }
 
 function clientLinkTarget(counts, id) {
@@ -1607,12 +1617,16 @@ function clientListModel(snapshot, ui) {
   const listed = data.clients || []
   const total = typeof counts.clients === "number" ? counts.clients : listed.length
   const term = searchTerm(options.search)
-  const type = typeof options.type === "string" ? options.type : ""
+  const nowWall = typeof options.nowWall === "number" ? options.nowWall : null
+  const devices = data.devices || []
+  const names = uplinkNames(devices)
   // The device the page is scoped to, by id — set from a device's "Clients"
   // row. It shares the chooser with `type` (see `clientFilterChips`).
-  const scope = typeof options.uplink === "string" ? options.uplink : ""
-  const nowWall = typeof options.nowWall === "number" ? options.nowWall : null
-  const names = uplinkNames(data.devices || [])
+  const scope = clientScope(options.uplink, names, devices.length, counts.devicesTotal)
+  // The two are exclusive through the chooser, and the model holds to it too:
+  // a type applied under a scope would filter the list while the chooser
+  // showed only the scope, a condition on the page that nothing names.
+  const type = scope === "" && typeof options.type === "string" ? options.type : ""
   const scopeName = scope === "" ? "" : uplinkNameFor(names, scope)
   const rows = []
   for (let i = 0; i < listed.length; i++) {
@@ -1733,26 +1747,6 @@ function roleChips(counts) {
 // does. Known types come first in the order `CLIENT_TYPE_WORD` declares them,
 // so the chips do not reshuffle between polls as the client list changes;
 // anything else follows, sorted, for the same reason.
-// The device scope chip's value prefix: see `clientFilterChips`.
-function clientFilterChips(clients, scope, scopeName) {
-  const chips = clientTypeChips(clients)
-  if (typeof scope !== "string" || scope === "") return chips
-  const chip = { value: UPLINK_FILTER_PREFIX + scope, label: "via " + scopeName }
-  if (chips.length === 0) return [{ value: "", label: "All" }, chip]
-  return [chips[0], chip].concat(chips.slice(1))
-}
-
-// A Clients chip value, split back into the two axes the panel holds. The two
-// are exclusive through the chooser: picking a type drops the device scope, and
-// picking the device drops the type.
-function clientFilterFor(value) {
-  const text = typeof value === "string" ? value : ""
-  if (text.indexOf(UPLINK_FILTER_PREFIX) === 0) {
-    return { type: "", uplink: text.slice(UPLINK_FILTER_PREFIX.length) }
-  }
-  return { type: text, uplink: "" }
-}
-
 function clientTypeChips(clients) {
   const list = clients || []
   const present = {}
@@ -1779,6 +1773,44 @@ function clientTypeChips(clients) {
     chips.push({ value: all[i], label: clientTypeWord(all[i]) })
   }
   return chips
+}
+
+// A device that has left the site (removed, or a different site chosen) drops
+// the scope rather than leaving a chip over an empty page. Only when the device
+// list is complete: on a truncated one an absent id may simply not be listed,
+// and its clients still are — which is what "an unlisted device" says.
+function clientScope(value, names, listedCount, total) {
+  if (typeof value !== "string" || value === "") return ""
+  if (own(names, value) !== undefined) return value
+  const complete = typeof total !== "number" || total <= listedCount
+  return complete ? "" : value
+}
+
+// A device name is the user's own, and the chooser is one row with no wrap: a
+// long one would push the type chips past the panel's edge, where only `f`
+// could reach them.
+const SCOPE_LABEL_MAX = 24
+
+function clientFilterChips(clients, scope, scopeName) {
+  const chips = clientTypeChips(clients)
+  if (typeof scope !== "string" || scope === "") return chips
+  const name = String(scopeName)
+  const shown = name.length > SCOPE_LABEL_MAX
+    ? name.slice(0, SCOPE_LABEL_MAX - 1) + "\u2026" : name
+  const chip = { value: UPLINK_FILTER_PREFIX + scope, label: "via " + shown }
+  if (chips.length === 0) return [{ value: "", label: "All" }, chip]
+  return [chips[0], chip].concat(chips.slice(1))
+}
+
+// A Clients chip value, split back into the two axes the panel holds. The two
+// are exclusive through the chooser: picking a type drops the device scope, and
+// picking the device drops the type.
+function clientFilterFor(value) {
+  const text = typeof value === "string" ? value : ""
+  if (text.indexOf(UPLINK_FILTER_PREFIX) === 0) {
+    return { type: "", uplink: text.slice(UPLINK_FILTER_PREFIX.length) }
+  }
+  return { type: text, uplink: "" }
 }
 
 // REQ-B15 (SPEC-AMD-9, generalised by SPEC-AMD-10): what `f` does, on either
@@ -2706,6 +2738,8 @@ if (typeof module !== "undefined") module.exports = {
   deviceListModel: deviceListModel,
   clientListModel: clientListModel,
   clientFilterFor: clientFilterFor,
+  clientFilterChips: clientFilterChips,
+  clientsLinkOf: clientsLinkOf,
   truncationText: truncationText,
   roleChips: roleChips,
   nextFilter: nextFilter,

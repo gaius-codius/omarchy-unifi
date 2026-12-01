@@ -49,6 +49,8 @@ Column {
       implicitHeight: Math.max(detailLabel.implicitHeight, detailValue.implicitHeight)
 
       readonly property bool copyable: modelData.copy !== ""
+      // `undefined`-guarded: Details' rows (Panel.qml) are built by `metaRows`,
+      // which does not set `target`.
       readonly property bool linked: modelData.target !== undefined && modelData.target !== ""
       readonly property bool clickable: copyable || linked
       readonly property bool copied: root.copiedKey === modelData.key
