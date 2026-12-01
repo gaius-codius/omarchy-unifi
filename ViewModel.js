@@ -1528,6 +1528,17 @@ function connectedText(value, nowWall) {
 
 // --- REQ-B16: the lists, with their empty and truncated states -----------
 
+// A device scope rides on the Clients page's one chooser as a chip of its own,
+// "via <device>", rather than as a second row: one condition on the page, shown
+// the way the type filter already is, and "All" clears it. Its value carries a
+// prefix no controller type can collide with in practice, and `clientFilterFor`
+// is the one place that reads it back.
+//
+// The chip exists only while the scope is on. It is reached by clicking a
+// device's "Clients" row, not chosen here, so offering every device on the site
+// as a chip would be a chooser nobody asked for.
+const UPLINK_FILTER_PREFIX = "uplink:"
+
 function deviceListModel(snapshot, ui) {
   const data = snapshot || {}
   const counts = data.counts || {}
@@ -1722,17 +1733,7 @@ function roleChips(counts) {
 // does. Known types come first in the order `CLIENT_TYPE_WORD` declares them,
 // so the chips do not reshuffle between polls as the client list changes;
 // anything else follows, sorted, for the same reason.
-// A device scope rides on the Clients page's one chooser as a chip of its own,
-// "via <device>", rather than as a second row: one condition on the page, shown
-// the way the type filter already is, and "All" clears it. Its value carries a
-// prefix no controller type can collide with in practice, and `clientFilterFor`
-// is the one place that reads it back.
-//
-// The chip exists only while the scope is on. It is reached by clicking a
-// device's "Clients" row, not chosen here, so offering every device on the site
-// as a chip would be a chooser nobody asked for.
-const UPLINK_FILTER_PREFIX = "uplink:"
-
+// The device scope chip's value prefix: see `clientFilterChips`.
 function clientFilterChips(clients, scope, scopeName) {
   const chips = clientTypeChips(clients)
   if (typeof scope !== "string" || scope === "") return chips
