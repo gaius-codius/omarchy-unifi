@@ -3527,3 +3527,116 @@ test("REQ-008a: a gateway's identity names the model only when the name does not
   assert.strictEqual(rows[1].identityText, "Garage  ·  UCG-Ultra")
   assert.strictEqual(rows[2].identityText, "Edge")
 })
+
+// A device's "Clients" detail row opens the Clients page scoped to that device.
+test("device Clients row links to the Clients page scoped to that device", () => {
+  const ap = device({ id: "ap", name: "Office AP", roles: ["accessPoint"] })
+  const sw = device({ id: "sw", name: "Core switch", roles: ["switch"] })
+  const clients = [
+    client({ id: "1", name: "laptop", type: "WIRELESS", uplinkDeviceId: "ap" }),
+    client({ id: "2", name: "phone", type: "WIRELESS", uplinkDeviceId: "ap" }),
+    client({ id: "3", name: "nas", type: "WIRED", uplinkDeviceId: "sw" })
+  ]
+  const snapshot = snapshotWith([ap, sw, device({ id: "idle", name: "Idle" })], clients)
+
+  // The link: the device id on the row with clients, nothing on one without.
+  const rowOf = (id) => ViewModel.deviceListModel(snapshot, { expandedId: id })
+    .expandedDetail.rows.find((r) => r.key === "clients")
+  assert.strictEqual(rowOf("ap").target, "ap")
+  assert.strictEqual(rowOf("ap").value, "2")
+  assert.strictEqual(rowOf("idle").target, "")
+  assert.strictEqual(rowOf("idle").value, "none")
+  // Every other row carries an empty target, so DetailRows never reads undefined.
+  for (const row of ViewModel.deviceListModel(snapshot, { expandedId: "ap" })
+    .expandedDetail.rows) {
+    assert.strictEqual(typeof row.target, "string", row.key)
+  }
+
+  // The scoped page: only that device's clients, and a chip saying so.
+  const scoped = ViewModel.clientListModel(snapshot, { uplink: "ap" })
+  assert.deepStrictEqual(scoped.rows.map((r) => r.id), ["1", "2"])
+  assert.strictEqual(scoped.filterValue, "uplink:ap")
+  assert.deepStrictEqual(scoped.filterChips.map((c) => c.label),
+    ["All", "via Office AP", "Wired", "Wireless"])
+  assert.strictEqual(scoped.filterChips[1].value, "uplink:ap")
+
+  // Search still narrows inside the scope, and the empty sentence names it.
+  const missed = ViewModel.clientListModel(snapshot, { uplink: "ap", search: "nas" })
+  assert.strictEqual(missed.rows.length, 0)
+  assert.strictEqual(missed.emptyText, "No clients via Office AP match \"nas\".")
+
+  // Unscoped, nothing changes.
+  const all = ViewModel.clientListModel(snapshot, {})
+  assert.strictEqual(all.rows.length, 3)
+  assert.strictEqual(all.filterValue, "")
+  assert.ok(!all.filterChips.some((c) => c.value.indexOf("uplink:") === 0))
+
+  // A chip value splits back into the panel's two axes, exclusively.
+  assert.deepStrictEqual(ViewModel.clientFilterFor("uplink:ap"), { type: "", uplink: "ap" })
+  assert.deepStrictEqual(ViewModel.clientFilterFor("WIRED"), { type: "WIRED", uplink: "" })
+  assert.deepStrictEqual(ViewModel.clientFilterFor(""), { type: "", uplink: "" })
+})
+
+test("device scope: wiring, exclusivity, gone devices, long names, `f` and `c`", () => {
+  const ap = device({ id: "ap", name: "Office AP", roles: ["accessPoint"] })
+  const clients = [
+    client({ id: "1", name: "laptop", type: "WIRELESS", uplinkDeviceId: "ap" }),
+    client({ id: "2", name: "printer", type: "WIRED", uplinkDeviceId: "ap" }),
+    client({ id: "3", name: "nas", type: "WIRED", uplinkDeviceId: "sw" })
+  ]
+  const snapshot = snapshotWith([ap], clients)
+
+  // build() hands the panel's `uplink` through to the Clients list.
+  const built = build({ snapshot: snapshot, browse: { uplink: "ap" } })
+  assert.deepStrictEqual(built.clientList.rows.map((r) => r.id), ["1", "2"])
+  assert.strictEqual(built.clientList.filterValue, "uplink:ap")
+
+  // A type under a scope is ignored, not applied unseen.
+  const both = ViewModel.clientListModel(snapshot, { uplink: "ap", type: "WIRED" })
+  assert.deepStrictEqual(both.rows.map((r) => r.id), ["1", "2"])
+  assert.strictEqual(both.filterValue, "uplink:ap")
+
+  // A device no longer on a complete list drops the scope...
+  const gone = ViewModel.clientListModel(snapshot, { uplink: "sw" })
+  assert.strictEqual(gone.rows.length, 3)
+  assert.strictEqual(gone.filterValue, "")
+  assert.ok(!gone.filterChips.some((c) => c.value.indexOf("uplink:") === 0))
+  // ...but on a truncated one it may just be unlisted, so the scope holds.
+  const bounded = snapshotWith([ap], clients,
+    { devicesTotal: 300, clients: clients.length, offlineTotal: 0 })
+  const unlisted = ViewModel.clientListModel(bounded, { uplink: "sw" })
+  assert.deepStrictEqual(unlisted.rows.map((r) => r.id), ["3"])
+  assert.strictEqual(unlisted.filterChips[1].label, "via an unlisted device")
+
+  // No types at all still offers All beside the scope chip.
+  assert.deepStrictEqual(
+    ViewModel.clientFilterChips([], "ap", "Office AP").map((c) => c.value),
+    ["", "uplink:ap"])
+
+  // A long device name is shortened so the chooser stays on the panel.
+  const long = ViewModel.clientFilterChips(clients, "ap",
+    "Living Room Upstairs U6-Pro Ceiling")
+  assert.strictEqual(long[1].label, "via Living Room Upstairs U6…")
+  assert.ok(long[1].label.length <= "via ".length + 24)
+
+  // `f` from the scope goes to the first type, and the scope chip is then gone.
+  const scoped = ViewModel.clientListModel(snapshot, { uplink: "ap" })
+  const next = ViewModel.nextFilter(scoped.filterChips, scoped.filterValue)
+  assert.strictEqual(next, "WIRED")
+  const after = ViewModel.clientListModel(snapshot, ViewModel.clientFilterFor(next))
+  assert.ok(!after.filterChips.some((c) => c.value === "uplink:ap"))
+
+  // `c` follows the open device's link; truncated counts above zero still link,
+  // and an unknown (zero on a truncated list) does not.
+  const open = ViewModel.deviceListModel(snapshot, { expandedId: "ap" })
+  assert.strictEqual(ViewModel.clientsLinkOf(open.expandedDetail), "ap")
+  assert.strictEqual(ViewModel.clientsLinkOf(null), "")
+  const cut = snapshotWith([ap, device({ id: "idle", name: "Idle" })], clients,
+    { devicesTotal: 2, clients: 900, offlineTotal: 0 })
+  const cutAp = ViewModel.deviceListModel(cut, { expandedId: "ap" }).expandedDetail
+  assert.strictEqual(ViewModel.clientsLinkOf(cutAp), "ap")
+  assert.strictEqual(cutAp.rows.find((r) => r.key === "clients").value,
+    "2 or more — the client list is truncated")
+  const cutIdle = ViewModel.deviceListModel(cut, { expandedId: "idle" }).expandedDetail
+  assert.strictEqual(ViewModel.clientsLinkOf(cutIdle), "")
+})
