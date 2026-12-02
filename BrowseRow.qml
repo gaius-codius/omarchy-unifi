@@ -49,6 +49,7 @@ Item {
   signal toggleRequested()
   signal hoverRequested(point at)
   signal copyRequested(string key, string text)
+  signal openRequested(string key, string target)
 
   readonly property color _secondary: emphasis ? emphasis.secondary : foreground
   readonly property color _tertiary: emphasis ? emphasis.tertiary : foreground
@@ -229,6 +230,7 @@ Item {
         emphasis: root.emphasis
         copiedKey: root.copiedKey
         onCopyRequested: function (key, text) { root.copyRequested(key, text) }
+        onOpenRequested: function (key, target) { root.openRequested(key, target) }
       }
 
       // AC-B09. This sentence and an empty port table are different claims:

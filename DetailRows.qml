@@ -34,6 +34,9 @@ Column {
   readonly property real labelWidth: Math.round(width * 0.22)
 
   signal copyRequested(string key, string text)
+  // A row with a `target` opens something instead of copying: a device's
+  // "Clients" row opens the Clients page filtered to that device.
+  signal openRequested(string key, string target)
 
   spacing: Commons.Style.spacing.xs
 
@@ -46,6 +49,10 @@ Column {
       implicitHeight: Math.max(detailLabel.implicitHeight, detailValue.implicitHeight)
 
       readonly property bool copyable: modelData.copy !== ""
+      // `undefined`-guarded: Details' rows (Panel.qml) are built by `metaRows`,
+      // which does not set `target`.
+      readonly property bool linked: modelData.target !== undefined && modelData.target !== ""
+      readonly property bool clickable: copyable || linked
       readonly property bool copied: root.copiedKey === modelData.key
 
       // The hover tint is the only resting affordance. A copyable value should
@@ -57,7 +64,7 @@ Column {
         anchors.rightMargin: -Commons.Style.spacing.xs
         radius: Commons.Style.cornerRadius
         color: Commons.Style.controlFill(false, true, root.foreground, root.foreground)
-        visible: detailRow.copyable && copyArea.containsMouse
+        visible: detailRow.clickable && copyArea.containsMouse
       }
 
       Text {
@@ -78,9 +85,10 @@ Column {
         anchors.left: detailLabel.right
         // A barred row gives the figure a fixed slot ("100%" at most) so the
         // bars all start at one x; every other row lets the value run.
-        anchors.right: detailRow.hasBar ? undefined : copiedMark.left
+        anchors.right: detailRow.hasBar ? undefined
+          : detailRow.linked ? openMark.left : copiedMark.left
         width: detailRow.hasBar ? barSlot.width : undefined
-        anchors.rightMargin: copiedMark.visible ? Commons.Style.spacing.xs : 0
+        anchors.rightMargin: copiedMark.visible || openMark.visible ? Commons.Style.spacing.xs : 0
         text: modelData.value
         color: root._secondary
         font.family: root.fontFamily
@@ -139,17 +147,38 @@ Column {
         textFormat: Text.PlainText
       }
 
+      // The resting mark of a row that goes somewhere. Unlike a copy, opening
+      // is not something a reader would guess a label/value row does, so it is
+      // shown before the pointer arrives rather than only on hover.
+      Text {
+        id: openMark
+        anchors.right: parent.right
+        anchors.baseline: detailValue.baseline
+        // No `width: visible ? implicitWidth : 0` as on `copiedMark`: the value
+        // anchors to this mark only when it is visible, and on an always-shown
+        // Text that binding is reported as a loop.
+        visible: detailRow.linked
+        text: "Show \u203a"
+        color: copyArea.containsMouse ? root.foreground : root._tertiary
+        font.family: root.fontFamily
+        font.pixelSize: Commons.Style.font.caption
+        textFormat: Text.PlainText
+      }
+
       MouseArea {
         id: copyArea
         anchors.fill: parent
-        enabled: detailRow.copyable
+        enabled: detailRow.clickable
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton
         cursorShape: Qt.PointingHandCursor
         // The RAW value — `modelData.copy`, not `modelData.value`. The two
         // differ wherever the rendering added anything, and what should land on
         // the clipboard is what the reader would otherwise have typed.
-        onClicked: root.copyRequested(modelData.key, modelData.copy)
+        onClicked: {
+          if (detailRow.linked) root.openRequested(modelData.key, modelData.target)
+          else root.copyRequested(modelData.key, modelData.copy)
+        }
       }
     }
   }

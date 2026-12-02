@@ -111,6 +111,10 @@ Panel {
   // switched — which, now that a filter SURVIVES a page change, would silently
   // empty the other list.
   property string typeFilter: ""
+  // The device the Clients page is scoped to, by id, or "". Set by a device's
+  // "Clients" detail row; it shares the Clients chooser with `typeFilter`, and
+  // the two are exclusive (`ViewModel.clientFilterFor`).
+  property string uplinkFilter: ""
   property string expandedDeviceId: ""
   property string expandedClientId: ""
   property int deviceCursor: 0
@@ -295,6 +299,7 @@ Panel {
     clientSearch: clientSearch,
     role: roleFilter,
     type: typeFilter,
+    uplink: uplinkFilter,
     expandedDeviceId: expandedDeviceId,
     expandedClientId: expandedClientId
   })
@@ -420,6 +425,7 @@ Panel {
       clientBrowse.setSearchText("")
       clientSearch = ""
       typeFilter = ""
+      uplinkFilter = ""
       clientCursor = 0
       setView("clients")
     } else {
@@ -429,6 +435,27 @@ Panel {
       setView("devices", role)
     }
     focusStop = ViewModel.settleFocus(view, ViewModel.FOCUS_LIST, focusState)
+  }
+
+  // A device's "Clients" detail row: the Clients page, showing only the clients
+  // behind that device. The search and type filter are cleared for the reason
+  // `openFromInventory` clears them — anything left over would hide some of the
+  // clients the row just counted.
+  function openDetailLink(key, target) {
+    if (key !== "clients" || target === "") return
+    clientBrowse.setSearchText("")
+    clientSearch = ""
+    typeFilter = ""
+    uplinkFilter = target
+    expandedClientId = ""
+    clientCursor = 0
+    setView("clients")
+    focusStop = ViewModel.settleFocus(view, ViewModel.FOCUS_LIST, focusState)
+  }
+
+  function openExpandedClients() {
+    if (view !== "devices" || !vm.deviceList) return
+    openDetailLink("clients", ViewModel.clientsLinkOf(vm.deviceList.expandedDetail))
   }
 
   function moveListCursor(delta) {
@@ -467,7 +494,9 @@ Panel {
 
   // Which axis the page on screen filters on. Overview has none.
   function currentFilter() {
-    return view === "devices" ? roleFilter : view === "clients" ? typeFilter : ""
+    if (view === "devices") return roleFilter
+    if (view !== "clients") return ""
+    return uplinkFilter !== "" ? "uplink:" + uplinkFilter : typeFilter
   }
 
   // The cursor goes back to the top, as it does on a search: the row it was on
@@ -475,7 +504,12 @@ Panel {
   // end of a shortened list is the defect `setSearch` already avoids.
   function setFilter(value) {
     if (view === "devices") { roleFilter = value; deviceCursor = 0 }
-    else if (view === "clients") { typeFilter = value; clientCursor = 0 }
+    else if (view === "clients") {
+      var parts = ViewModel.clientFilterFor(value)
+      typeFilter = parts.type
+      uplinkFilter = parts.uplink
+      clientCursor = 0
+    }
   }
 
   // REQ-B15 / SPEC-AMD-9, generalised by SPEC-AMD-10. The chip list is the
@@ -623,6 +657,7 @@ Panel {
     view = "overview"
     roleFilter = ""
     typeFilter = ""
+    uplinkFilter = ""
     expandedDeviceId = ""
     expandedClientId = ""
     deviceCursor = 0
@@ -722,6 +757,9 @@ Panel {
         // page is showing — the keyboard half of a chooser that is deliberately
         // not a Tab stop. Announced in the hint line below, as `/` and `r` are.
         if (t === "f" || t === "F") { root.cycleFilter(); return }
+        // The keyboard route to a device's "Clients" row, which is otherwise a
+        // click: on Devices, with a device open, it opens that device's clients.
+        if (t === "c" || t === "C") { root.openExpandedClients(); return }
         // The legend's own key. The disclosure at the foot of the panel is
         // labelled "?  keys", which reads as an instruction to press `?` — and
         // it only answered a click, so the one key the panel names on screen
@@ -1057,6 +1095,7 @@ Panel {
             emphasis: root.emphasis
             copiedKey: root.copiedKey
             onCopyRequested: function (key, text) { root.copyValue(key, text) }
+            onOpenRequested: function (key, target) { root.openDetailLink(key, target) }
             onSearchChanged: function (text) { root.setSearch(text) }
             onToggleRequested: function (id) { root.toggleExpanded(id) }
             onTabRequested: function (direction) { root.moveFocus(direction) }
@@ -1089,6 +1128,7 @@ Panel {
             emphasis: root.emphasis
             copiedKey: root.copiedKey
             onCopyRequested: function (key, text) { root.copyValue(key, text) }
+            onOpenRequested: function (key, target) { root.openDetailLink(key, target) }
             onSearchChanged: function (text) { root.setSearch(text) }
             onToggleRequested: function (id) { root.toggleExpanded(id) }
             onTabRequested: function (direction) { root.moveFocus(direction) }
@@ -1168,7 +1208,7 @@ Panel {
           // The keys work today and nothing said so — which is the same as them
           // not working. `Ui/PanelKeyCatcher` maps the arrows AND hjkl,
           // Tab/Shift-Tab, Enter, Space and Escape (PanelKeyCatcher.qml:51-83),
-          // and this panel adds "/", "f" and "?"; the legend names them.
+          // and this panel adds "/", "f", "c" and "?"; the legend names them.
           Item {
             width: parent.width
             implicitHeight: detailsToggle.implicitHeight
@@ -1258,7 +1298,10 @@ Panel {
             // which has nothing to filter — a key named where it does nothing
             // is worse than one that is not named. `/` stays on Overview: it
             // opens Devices with the caret in its search field.
-            text: root.browsing
+            // `c` only on Devices, where it opens an open device's clients.
+            text: root.view === "devices"
+              ? "←→ pages  ·  Tab move  ·  ↑↓ select  ·  ⏎ open  ·  f filter  ·  c clients  ·  / search  ·  r refresh  ·  d details  ·  ? keys  ·  Esc close"
+              : root.browsing
               ? "←→ pages  ·  Tab move  ·  ↑↓ select  ·  ⏎ open  ·  f filter  ·  / search  ·  r refresh  ·  d details  ·  ? keys  ·  Esc close"
               : "←→ pages  ·  Tab move  ·  ↑↓ select  ·  ⏎ open  ·  / search  ·  r refresh  ·  d details  ·  ? keys  ·  Esc close"
             color: root.dim

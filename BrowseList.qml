@@ -51,6 +51,7 @@ Column {
   signal toggleRequested(string id)
   signal cursorHovered(int index, point at)
   signal copyRequested(string key, string text)
+  signal openRequested(string key, string target)
   // REQ-B10a. Emitted by the filter chooser below; the panel owns `roleFilter`
   // and is the only thing that may change it.
   signal filterChanged(string value)
@@ -395,6 +396,7 @@ Column {
       emphasis: root.emphasis
       copiedKey: root.copiedKey
       onCopyRequested: function (key, text) { root.copyRequested(key, text) }
+      onOpenRequested: function (key, target) { root.openRequested(key, target) }
       onToggleRequested: root.toggleRequested(modelData.id)
       // Hover moves the panel cursor onto the row, so the mouse and the
       // keyboard never point at two different rows. The host does the same for
