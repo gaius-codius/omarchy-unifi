@@ -953,6 +953,10 @@ function browseDeviceRow(device) {
     // which is what keeps the columns columns.
     metaColumns: [ip !== "" ? ip : "IP unknown",
       uptimeKnown ? "up " + formatUptime(uptime) : ""],
+    // Two lines: a device has a model, an address, an uptime and a firmware
+    // mark to show under its name. See the client row for the one-line shape.
+    compact: false,
+    inlineColumns: ["", ""],
     // REQ-B21: the MAC is not on the row, only in the detail. It is in the
     // search haystack, which renders nothing.
     searchText: haystackOf([nameText, entry.model, entry.ipAddress,
@@ -984,8 +988,11 @@ function clientTypeWord(type) {
   return known === undefined ? type : known
 }
 
-function browseClientRow(client, uplinkName, nowWall) {
+// `hide` names what the page's filter already says, so the row need not repeat
+// it on every line: `type` under a type chip, `uplink` under a device scope.
+function browseClientRow(client, uplinkName, nowWall, hide) {
   const entry = client || {}
+  const omit = hide || {}
   const nameText = clientDisplayName(entry)
   const ip = typeof entry.ipAddress === "string" && entry.ipAddress !== ""
     ? entry.ipAddress : ""
@@ -1009,7 +1016,7 @@ function browseClientRow(client, uplinkName, nowWall) {
     // rather than two delegates that look alike.
     secondaryText: ipText,
     typeText: clientTypeWord(entry.type),
-    tokenText: clientTypeWord(entry.type),
+    tokenText: omit.type === true ? "" : clientTypeWord(entry.type),
     // A client is never urgent on this axis: it is connected, or it is not in
     // the list at all. Present so the two row shapes stay identical.
     tokenUrgent: false,
@@ -1019,6 +1026,12 @@ function browseClientRow(client, uplinkName, nowWall) {
     // Fixed slots, as on the device row: the uplink, then connected-since.
     metaColumns: [uplinkName !== "" ? "via " + uplinkName : "",
       connected !== "" ? "connected " + connected : ""],
+    // SPEC-AMD-15: a client is one line — name, address, uplink, type — so a
+    // site's worth of clients is a list and not a scroll. Connected-since moved
+    // to the expanded detail, where it sits beside the absolute instant.
+    compact: true,
+    inlineColumns: [ipText,
+      uplinkName !== "" && omit.uplink !== true ? "via " + uplinkName : ""],
     searchText: haystackOf([nameText, entry.ipAddress, entry.macAddress,
       entry.type, uplinkName])
   }
@@ -1288,7 +1301,7 @@ function uplinkLabel(names, id) {
   return uplinkNameFor(names, id)
 }
 
-function clientDetail(client, uplinkName) {
+function clientDetail(client, uplinkName, nowWall) {
   const entry = client || {}
   return {
     id: typeof entry.id === "string" ? entry.id : "",
@@ -1305,9 +1318,17 @@ function clientDetail(client, uplinkName) {
         copy: copyableValue(entry.macAddress) },
       { key: "access", label: "Access", value: formatOptional(entry.accessType) },
       { key: "uplink", label: "Uplink", value: uplinkName === "" ? "unknown" : uplinkName },
-      { key: "connected", label: "Connected", value: formatInstant(entry.connectedAt) }
+      // The absolute instant, then how long ago (REQ-B17): the relative time
+      // left the collapsed row in SPEC-AMD-15 and is here instead.
+      { key: "connected", label: "Connected", value: connectedDetailText(entry.connectedAt, nowWall) }
     ])
   }
+}
+
+function connectedDetailText(value, nowWall) {
+  const absolute = formatInstant(value)
+  const relative = connectedText(value, nowWall)
+  return relative === "" ? absolute : absolute + "  \u00b7  " + relative
 }
 
 function mapRows(entries, builder) {
@@ -1632,7 +1653,8 @@ function clientListModel(snapshot, ui) {
   for (let i = 0; i < listed.length; i++) {
     if (scope !== "" && (listed[i] || {}).uplinkDeviceId !== scope) continue
     const uplink = uplinkNameFor(names, (listed[i] || {}).uplinkDeviceId)
-    const row = browseClientRow(listed[i], uplink, nowWall)
+    const row = browseClientRow(listed[i], uplink, nowWall,
+      { type: type !== "", uplink: scope !== "" })
     // The RAW type, matched exactly — `row.typeText` is the rendered word and
     // an unknown type renders as itself, so matching on the rendering would
     // work by accident for three of the four known types and not for VPN.
@@ -1659,7 +1681,7 @@ function clientListModel(snapshot, ui) {
       ? emptyText(clientNoun, term, listed.length, total) : "",
     expandedId: expandedIdIn(rows, options.expandedId),
     expandedDetail: detailFor(rows, listed, options.expandedId, function (client) {
-      return clientDetail(client, uplinkNameFor(names, client.uplinkDeviceId))
+      return clientDetail(client, uplinkNameFor(names, client.uplinkDeviceId), nowWall)
     })
   }
 }
@@ -2322,6 +2344,18 @@ function headlineWord(healthLevel) {
   return wordCase(wordFor(healthLevel))
 }
 
+// The verdict's colour, named rather than given: the panel hero has no health
+// glyph, so the verdict is the only place the panel says by colour what the
+// bar item says. "urgent" for anything that needs the user — degraded as well
+// as down, since the urgent badge is degraded's mark on the bar — "dim" for
+// unknown, and "normal" for healthy: an all-clear is not drawn in the alert
+// colour. UX-002: the word says the condition; the colour only repeats it.
+function headlineTone(healthLevel) {
+  if (healthLevel === "green") return "normal"
+  if (healthLevel === "amber" || healthLevel === "red") return "urgent"
+  return "dim"
+}
+
 function headlineDetail(hasSnapshot, lastUpdateText) {
   return hasSnapshot ? "updated " + lastUpdateText : "never updated"
 }
@@ -2358,6 +2392,7 @@ function forNullService() {
       + sentenceFor("service_unavailable"),
     headline: headline("grey", false, "never"),
     headlineWord: headlineWord("grey"),
+    headlineTone: headlineTone("grey"),
     headlineDetail: headlineDetail(false, "never")
   })
 }
@@ -2377,6 +2412,7 @@ const EMPTY_MODEL = {
   tooltip: "",
   headline: "",
   headlineWord: "",
+  headlineTone: "normal",
   headlineDetail: "",
   siteName: "",
   wan: null,
@@ -2509,6 +2545,7 @@ function build(input) {
     tooltip: tooltip(tooltipModel),
     headline: headline(healthLevel, hasSnapshot, relativePast(secondsSinceSuccess)),
     headlineWord: headlineWord(healthLevel),
+    headlineTone: headlineTone(healthLevel),
     headlineDetail: headlineDetail(hasSnapshot, relativePast(secondsSinceSuccess)),
     siteName: snapshot && snapshot.site ? snapshot.site.name : "",
     wan: snapshot ? snapshot.wan : null,
@@ -2688,6 +2725,7 @@ if (typeof module !== "undefined") module.exports = {
   tooltip: tooltip,
   headline: headline,
   headlineWord: headlineWord,
+  headlineTone: headlineTone,
   headlineDetail: headlineDetail,
   forNullService: forNullService,
   EMPTY_MODEL: EMPTY_MODEL,

@@ -362,6 +362,24 @@ connected-since as a relative time.
 it is on the collapsed row as unlabelled context, which is legible at a glance
 and not something a reader can act on.
 
+*Amended by SPEC-AMD-15, 2026-12-03:* **a client row is one line** — name, IP,
+"via <uplink device name>", and the type word at the right. Connected-since
+leaves the row for the detail, where the Connected value reads as the absolute
+instant followed by the relative time; REQ-B17 still governs it. What the page's
+filter already names is not repeated per row: no type word while a type chip is
+selected, and no "via" while the page is scoped to a device (SPEC-AMD-14). The
+device row keeps its two lines.
+
+The same amendment changes three things above the lists. The panel header draws
+**no health glyph** — the bar item carries REQ-001's glyph, and the header
+repeated it — so the **verdict word takes the colour** instead: the theme's
+urgent colour for degraded and critical, the dim colour for unknown, plain
+foreground for healthy (an all-clear is not drawn in the alert colour; the word
+still says the condition, UX-002). **Refresh** and the **page tabs** drop their
+outlines: the panel's own border is the container, and the controls inside it
+are told apart by fill — the selected tab keeps the kit's selected fill, and
+the keyboard's focus ring around the tabs is unchanged.
+
 **REQ-B15 — keyboard (extends UX-008).** Tab cycles Refresh → segmented control
 → search → list → Open UniFi and wraps. *Amended by SPEC-AMD-12, 2026-09-18:*
 originally segmented control → search → list → Refresh → Open UniFi, which was

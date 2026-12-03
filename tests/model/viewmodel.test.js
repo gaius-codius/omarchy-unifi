@@ -3640,3 +3640,47 @@ test("device scope: wiring, exclusivity, gone devices, long names, `f` and `c`",
   const cutIdle = ViewModel.deviceListModel(cut, { expandedId: "idle" }).expandedDetail
   assert.strictEqual(ViewModel.clientsLinkOf(cutIdle), "")
 })
+
+test("SPEC-AMD-15: verdict tone, one-line client rows, connected time in the detail", () => {
+  // The verdict carries the health colour the panel no longer draws as a glyph.
+  assert.strictEqual(ViewModel.headlineTone("green"), "normal")
+  assert.strictEqual(ViewModel.headlineTone("amber"), "urgent")
+  assert.strictEqual(ViewModel.headlineTone("red"), "urgent")
+  assert.strictEqual(ViewModel.headlineTone("grey"), "dim")
+  assert.strictEqual(ViewModel.headlineTone("valueOf"), "dim")
+  assert.strictEqual(build().headlineTone, "normal")
+  assert.strictEqual(ViewModel.forNullService().headlineTone, "dim")
+
+  const sw = device({ id: "sw", name: "Core switch" })
+  const at = Date.parse("2026-01-12T09:14:00Z") / 1000
+  const record = client({ id: "1", name: "nas", type: "WIRED", uplinkDeviceId: "sw",
+    ipAddress: "192.0.2.40", connectedAt: "2026-01-12T09:14:00Z" })
+  const snapshot = snapshotWith([sw], [record])
+
+  // One line: address and uplink inline, the type at the right.
+  const row = ViewModel.clientListModel(snapshot, { nowWall: at + 3 * 86400 }).rows[0]
+  assert.strictEqual(row.compact, true)
+  assert.deepStrictEqual(row.inlineColumns, ["192.0.2.40", "via Core switch"])
+  assert.strictEqual(row.tokenText, "Wired")
+  // Devices keep their two lines.
+  assert.strictEqual(ViewModel.browseDeviceRow(sw).compact, false)
+  assert.deepStrictEqual(ViewModel.browseDeviceRow(sw).inlineColumns, ["", ""])
+
+  // What the chooser already says is not repeated on every row.
+  const typed = ViewModel.clientListModel(snapshot, { type: "WIRED" }).rows[0]
+  assert.strictEqual(typed.tokenText, "")
+  const scoped = ViewModel.clientListModel(snapshot, { uplink: "sw" }).rows[0]
+  assert.deepStrictEqual(scoped.inlineColumns, ["192.0.2.40", ""])
+  assert.strictEqual(scoped.tokenText, "Wired")
+
+  // Connected-since lives in the detail now, after the absolute instant.
+  const detail = ViewModel.clientListModel(snapshot,
+    { expandedId: "1", nowWall: at + 3 * 86400 }).expandedDetail
+  const connected = detail.rows.find((r) => r.key === "connected").value
+  assert.ok(connected.indexOf(ViewModel.formatInstant("2026-01-12T09:14:00Z")) === 0, connected)
+  assert.ok(connected.endsWith("·  3d ago"), connected)
+  // With no clock, only the instant.
+  const noClock = ViewModel.clientListModel(snapshot, { expandedId: "1" }).expandedDetail
+  assert.strictEqual(noClock.rows.find((r) => r.key === "connected").value,
+    ViewModel.formatInstant("2026-01-12T09:14:00Z"))
+})

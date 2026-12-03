@@ -105,15 +105,57 @@ Item {
       width: parent.width
       implicitHeight: Math.max(primary.implicitHeight, token.implicitHeight)
 
+      // SPEC-AMD-15. A compact row (a client) puts its context on this line in
+      // two fixed columns — address, then uplink — instead of on a second
+      // line. Fixed x, for the reason the meta line gives: in a face where each
+      // glyph is one cell, a column the eye can run down.
+      readonly property bool compact: root.row ? root.row.compact === true : false
+      readonly property var inline: root.row && root.row.inlineColumns
+        ? root.row.inlineColumns : ["", ""]
+      readonly property real nameWidth: Math.round(width * 0.4)
+      readonly property real addressWidth: Math.round(width * 0.26)
+
       Text {
         id: primary
         anchors.left: parent.left
-        anchors.right: token.left
+        anchors.right: header.compact ? undefined : token.left
+        width: header.compact ? header.nameWidth - Commons.Style.spacing.md : undefined
         anchors.rightMargin: Commons.Style.spacing.md
         text: root.row ? root.row.nameText : ""
         color: root.foreground
         font.family: root.fontFamily
         font.pixelSize: root.titleSize
+        textFormat: Text.PlainText
+        elide: Text.ElideRight
+      }
+
+      Text {
+        id: inlineAddress
+        visible: header.compact
+        x: header.nameWidth
+        width: header.addressWidth - Commons.Style.spacing.md
+        anchors.baseline: primary.baseline
+        text: header.inline[0] || ""
+        color: root._tertiary
+        font.family: root.fontFamily
+        font.pixelSize: Commons.Style.font.caption
+        textFormat: Text.PlainText
+        elide: Text.ElideRight
+      }
+
+      Text {
+        id: inlineUplink
+        visible: header.compact
+        x: header.nameWidth + header.addressWidth
+        // A width, not `anchors.right`: an item anchored on its right edge
+        // alone is MOVED there, and its `x` is ignored.
+        width: Math.max(0, token.x - x
+          - (token.text !== "" ? Commons.Style.spacing.md : 0))
+        anchors.baseline: primary.baseline
+        text: header.inline[1] || ""
+        color: root._tertiary
+        font.family: root.fontFamily
+        font.pixelSize: Commons.Style.font.caption
         textFormat: Text.PlainText
         elide: Text.ElideRight
       }
@@ -159,7 +201,8 @@ Item {
       readonly property var slots: root.row && root.row.metaColumns
         ? root.row.metaColumns : ["", ""]
       readonly property real columnWidth: Math.round(width * 0.3)
-      visible: secondary.text !== "" || slotA.text !== "" || slotB.text !== ""
+      visible: !header.compact
+        && (secondary.text !== "" || slotA.text !== "" || slotB.text !== "")
       implicitHeight: visible ? secondary.implicitHeight : 0
 
       Text {

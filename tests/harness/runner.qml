@@ -1165,6 +1165,12 @@ ShellRoot {
           return
         }
         check("the bar glyph carries the badge", true, barGlyph.showBadge)
+        // SPEC-AMD-15: with no glyph in the hero, the verdict carries the
+        // colour — urgent for degraded, as the badge is.
+        var verdict = findByObjectName(panelWidget, "unifi-verdict", 0)
+        if (verdict === null) bad("the verdict exists", "verdict=null")
+        else check("the degraded verdict is drawn in urgent",
+                   String(panelWidget.urgent), String(verdict.color))
 
         // REQ-008a: two gateways, and the second has no statistics at all —
         // a different fact from one metric being unknown.

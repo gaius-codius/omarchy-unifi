@@ -838,12 +838,16 @@ Panel {
                 elide: Text.ElideRight
               }
               // The verdict: the one word the panel exists to deliver, on its
-              // own line, in sentence case, at full strength.
+              // own line, in sentence case, at full strength. Its colour is
+              // the model's `headlineTone`: urgent when something needs the
+              // user, dim when unknown, plain when healthy.
               Text {
+                objectName: "unifi-verdict"
                 width: parent.width
                 visible: text !== ""
                 text: root.vm.headlineWord
-                color: root.foreground
+                color: root.vm.headlineTone === "urgent" ? root.urgent
+                  : root.vm.headlineTone === "dim" ? root.dim : root.foreground
                 font.family: root.fontFamily
                 font.pixelSize: Commons.Style.font.body
                 textFormat: Text.PlainText
@@ -877,7 +881,10 @@ Panel {
               hasCursor: root.focusStop === ViewModel.FOCUS_REFRESH
               foreground: root.foreground
               fontFamily: root.fontFamily
-              bordered: true
+              // Borderless: outlined, it was the heaviest thing in the header,
+              // heavier than the site name it sits beside. The kit's hover and
+              // cursor fill still say it is a control.
+              bordered: false
               onClicked: root.doRefresh()
             }
           }
@@ -915,54 +922,45 @@ Panel {
               visible: root.focusStop === ViewModel.FOCUS_SEGMENTS
             }
 
-              ButtonGroup {
+              // The page tabs. Not `Ui/ButtonGroup`, which outlines every chip
+              // (ButtonGroup.qml:118-121) — a row of boxes inside the panel's own
+              // border. The same kit `Button`s without the outline: the selected
+              // page carries the kit's selected fill, and the others sit plain.
+              //
+              // Selection is painted by `root.view` alone and never by where the
+              // keyboard is: focus is the ring around the row above. When the
+              // group painted its cursor, the current page wore the hover fill
+              // while the tabs had focus and the selected fill when they did
+              // not — two looks for one state.
+              //
+              // No `onHovered`: the tabs sit at the top of the panel, the mouse
+              // crosses them on the way to everything, and taking the focus stop
+              // in passing would move Tab's starting point unasked. A click does
+              // set it, below.
+              Row {
                 id: segments
-                options: [
-                  { value: "overview", label: "Overview" },
-                  { value: "devices", label: "Devices" },
-                  { value: "clients", label: "Clients" }
-                ]
-                value: root.view
-                // NOT driven from the focus stop any more, and the reason is worth
-                // recording. `cursorIndex` was bound to the selected index whenever
-                // the segments held focus — so the cursor was never on a chip other
-                // than the selected one, and the only thing the binding achieved was
-                // to change how the SELECTED chip was painted depending on where
-                // focus happened to be.
-                //
-                // `Ui/Button` resolves its fill `hot` before `selected`
-                // (Ui/Button.qml:112-117), and `hot` is `hasCursor || hover`. So the
-                // current page wore the hover fill while the segments had focus and
-                // the selected fill when they did not — two different appearances
-                // for one state, flipping on every Tab and every arrow. That is the
-                // "it does not reliably display which page you are on" report.
-                //
-                // Selection is now painted by `value` alone and never changes. Focus
-                // is drawn as a ring around the whole group below, which is additive:
-                // it says where the keyboard is without touching what is selected.
-                cursorIndex: -1
-                focusable: false
-                // The kit's gap between buttons, not ButtonGroup's `md`: the
-                // group is built for a dense row of options in a form, and at
-                // 6 px three page tabs read as one control split in three.
                 spacing: Commons.Style.spacing.controlGap
-                foreground: root.foreground
-                fontFamily: root.fontFamily
-                onChanged: function (next) {
-                  root.focusStop = ViewModel.FOCUS_SEGMENTS
-                  root.setView(next)
+
+                Repeater {
+                  model: [
+                    { value: "overview", label: "Overview" },
+                    { value: "devices", label: "Devices" },
+                    { value: "clients", label: "Clients" }
+                  ]
+                  delegate: Button {
+                    required property var modelData
+                    text: modelData.label
+                    selected: root.view === modelData.value
+                    bordered: false
+                    focusable: false
+                    foreground: root.foreground
+                    fontFamily: root.fontFamily
+                    onClicked: {
+                      root.focusStop = ViewModel.FOCUS_SEGMENTS
+                      root.setView(modelData.value)
+                    }
+                  }
                 }
-                // The host's gallery also wires `onHovered` so the mouse drags the
-                // panel cursor onto the group (GalleryPanel.qml:1055-1061), and this
-                // deliberately does not. There, the group sits in a form of rows
-                // where hover-follows-cursor is natural. Here it is three chips at
-                // the TOP of a panel whose content is below them, so the mouse
-                // crosses it on the way to everything — and stealing the focus stop
-                // in passing would move Tab's starting point without the user
-                // having asked for anything.
-                //
-                // A CLICK still sets it, in `onChanged` above, which is the case
-                // where the user did ask.
               }
           }
 
