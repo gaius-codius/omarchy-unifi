@@ -41,7 +41,7 @@ otherwise undiscoverable.
 |---|---|
 | D1 | The pages ship **in v1**. Phase 13 (manual QA, packaging, release) runs after them, so the manual observations are made once, against the final panel. |
 | D2 | Navigation is a **segmented control** at the top of the panel — Overview / Devices / Clients — not a drill-in stack and not a second bar item. |
-| D3 | Client rows show **name, IP and uplink**; the MAC address appears only when a row is expanded. |
+| D3 | Client rows show **name, IP and uplink**; the MAC address appears only when a row is expanded. (On one line since SPEC-AMD-15; the uplink is left off while the page is scoped to that device.) |
 | D4 | Per-device detail **is** fetched, reversing an earlier recommendation. See §4. |
 | D5 | The **private controller API is deferred**, not rejected. See §11. |
 
@@ -356,14 +356,18 @@ line** — the bands, each carrying its transmit-retry rate only where the
 controller reports one.
 
 *Client row:* name and IP; type word, "via <uplink device name>", and
-connected-since as a relative time.
+connected-since as a relative time. *(Superseded by SPEC-AMD-15 below: one line,
+connected-since in the detail.)*
 *Client detail:* MAC address, access type, and the absolute `connectedAt`.
 *Amended by SPEC-AMD-7, 2026-09-08:* and the client's **IP address**, labelled —
 it is on the collapsed row as unlabelled context, which is legible at a glance
 and not something a reader can act on.
 
 *Amended by SPEC-AMD-15, 2026-12-03:* **a client row is one line** — name, IP,
-"via <uplink device name>", and the type word at the right. Connected-since
+the uplink device's name, and the type word at the right. The uplink drops the
+"via" prefix inline: its fixed column after the address says what it is, and the
+prefix took a third of the room the column has. The IP column is sized to fit
+any IPv4 address, so an address is never elided. Connected-since
 leaves the row for the detail, where the Connected value reads as the absolute
 instant followed by the relative time; REQ-B17 still governs it. What the page's
 filter already names is not repeated per row: no type word while a type chip is

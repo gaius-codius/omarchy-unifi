@@ -3660,7 +3660,7 @@ test("SPEC-AMD-15: verdict tone, one-line client rows, connected time in the det
   // One line: address and uplink inline, the type at the right.
   const row = ViewModel.clientListModel(snapshot, { nowWall: at + 3 * 86400 }).rows[0]
   assert.strictEqual(row.compact, true)
-  assert.deepStrictEqual(row.inlineColumns, ["192.0.2.40", "via Core switch"])
+  assert.deepStrictEqual(row.inlineColumns, ["192.0.2.40", "Core switch"])
   assert.strictEqual(row.tokenText, "Wired")
   // Devices keep their two lines.
   assert.strictEqual(ViewModel.browseDeviceRow(sw).compact, false)
@@ -3683,4 +3683,22 @@ test("SPEC-AMD-15: verdict tone, one-line client rows, connected time in the det
   const noClock = ViewModel.clientListModel(snapshot, { expandedId: "1" }).expandedDetail
   assert.strictEqual(noClock.rows.find((r) => r.key === "connected").value,
     ViewModel.formatInstant("2026-01-12T09:14:00Z"))
+})
+
+test("REQ-B17 under SPEC-AMD-15: an open client's Connected value advances on a tick", () => {
+  const at = Date.parse("2026-01-12T09:14:00Z") / 1000
+  const record = client({ id: "1", name: "nas", connectedAt: "2026-01-12T09:14:00Z" })
+  const snapshot = snapshotWith([], [record])
+  const connectedAt = (now) => {
+    const list = ViewModel.clientListModel(snapshot, { expandedId: "1", nowWall: now })
+    assert.strictEqual(list.expandedId, "1", "the row stays open across the tick")
+    return list.expandedDetail.rows.find((r) => r.key === "connected").value
+  }
+  const before = connectedAt(at + 30)
+  const after = connectedAt(at + 3 * 86400)
+  assert.notStrictEqual(before, after)
+  // The absolute instant does not move; only the relative half does.
+  const absolute = ViewModel.formatInstant("2026-01-12T09:14:00Z")
+  assert.ok(before.indexOf(absolute) === 0 && after.indexOf(absolute) === 0)
+  assert.ok(after.endsWith("3d ago"), after)
 })

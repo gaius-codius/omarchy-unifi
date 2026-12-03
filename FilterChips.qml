@@ -10,11 +10,12 @@
 // So this row keeps the kit's tokens and drops the kit's chrome. No borders, no
 // fill: the selected option is marked with a rule underneath it, which is a
 // weaker mark for a subordinate control, and the unselected ones sit at
-// tertiary. One bordered chip row per panel, and it belongs to the pages.
+// tertiary. The page tabs above are marked by the kit's selected FILL
+// (SPEC-AMD-15 took their outlines away), so fill against underline is now what
+// tells the two rows apart — keep them different.
 //
-// Plain `Text` + `MouseArea` rather than `Ui/Button`, because the kit's Button
-// has no `selected` of its own — `ButtonGroup` owns that — and a borderless
-// Button row could not say which option is current. §7's "never write a
+// Plain `Text` + `MouseArea` rather than `Ui/Button`: a Button's selected state
+// is a fill, and a fill is the pages' mark. §7's "never write a
 // MouseArea" is about BAR BUTTONS; inside a panel the host writes them itself
 // (bluetooth/Panel.qml:933-957), as three other files in this plugin already do.
 //

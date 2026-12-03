@@ -10,10 +10,14 @@
 // The MAC address is not here (REQ-B21 / D3). It appears in `detailRows` and
 // therefore only after a deliberate expansion.
 //
-// The layout is two lines and three columns:
+// A device row is two lines and three columns:
 //
 //   Switch 1 ................................................ Down
 //   USW-Pro-48-PoE    192.168.1.5  ·  up 3d 4h
+//
+// A client row is one line (SPEC-AMD-15), its context inline in fixed columns:
+//
+//   laptop ............  192.168.20.15   Office AP ........  Wireless
 //
 // The second line's first field is a FIXED column, so whatever follows begins
 // on the same left edge on every row and a list of addresses can be read down
@@ -112,8 +116,39 @@ Item {
       readonly property bool compact: root.row ? root.row.compact === true : false
       readonly property var inline: root.row && root.row.inlineColumns
         ? root.row.inlineColumns : ["", ""]
-      readonly property real nameWidth: Math.round(width * 0.4)
-      readonly property real addressWidth: Math.round(width * 0.26)
+      // Measured, not a share of the width: the address column fits the
+      // widest IPv4 address, and the type column the longest known type word
+      // (an unknown one elides there rather than running into the name). The
+      // rest goes to the name and the uplink, the name taking the larger part.
+      readonly property real gap: Commons.Style.spacing.md
+      readonly property real addressWidth: Math.ceil(widestAddress.advanceWidth) + gap
+      // From metrics of the word, not from `token.implicitWidth`: the token's
+      // width is bound to this, and a Text whose width feeds its own implicit
+      // width is reported as a binding loop.
+      readonly property real typeWidth: token.text === "" ? 0
+        : Math.min(Math.ceil(typeNatural.advanceWidth), Math.ceil(widestType.advanceWidth))
+      readonly property real flexible: Math.max(0, width - addressWidth
+        - (typeWidth > 0 ? typeWidth + gap : 0))
+      readonly property real nameWidth: Math.round(flexible * 0.55)
+
+      TextMetrics {
+        id: widestAddress
+        font.family: root.fontFamily
+        font.pixelSize: Commons.Style.font.caption
+        text: "255.255.255.255"
+      }
+      TextMetrics {
+        id: typeNatural
+        font.family: root.fontFamily
+        font.pixelSize: Commons.Style.font.bodySmall
+        text: token.text
+      }
+      TextMetrics {
+        id: widestType
+        font.family: root.fontFamily
+        font.pixelSize: Commons.Style.font.bodySmall
+        text: "Wireless"
+      }
 
       Text {
         id: primary
@@ -133,7 +168,7 @@ Item {
         id: inlineAddress
         visible: header.compact
         x: header.nameWidth
-        width: header.addressWidth - Commons.Style.spacing.md
+        width: header.addressWidth - header.gap
         anchors.baseline: primary.baseline
         text: header.inline[0] || ""
         color: root._tertiary
@@ -149,8 +184,7 @@ Item {
         x: header.nameWidth + header.addressWidth
         // A width, not `anchors.right`: an item anchored on its right edge
         // alone is MOVED there, and its `x` is ignored.
-        width: Math.max(0, token.x - x
-          - (token.text !== "" ? Commons.Style.spacing.md : 0))
+        width: Math.max(0, token.x - x - (header.typeWidth > 0 ? header.gap : 0))
         anchors.baseline: primary.baseline
         text: header.inline[1] || ""
         color: root._tertiary
@@ -173,6 +207,11 @@ Item {
         id: token
         anchors.right: parent.right
         anchors.baseline: primary.baseline
+        // Capped on a client row only: a type is not a closed set, and an
+        // unknown one renders verbatim. A device's status word is a fixed
+        // vocabulary and never needs it.
+        width: header.compact ? header.typeWidth : undefined
+        elide: Text.ElideRight
         text: root.row ? root.row.tokenText : ""
         color: (root.row && root.row.tokenUrgent) ? root.urgent : root._tertiary
         font.family: root.fontFamily

@@ -583,9 +583,14 @@ ShellRoot {
         if (collapsed === null) { bad("the expanded client is in the list"); return }
         var leaked = []
         for (var key in collapsed) {
-          if (typeof collapsed[key] === "string" && key !== "searchText"
-              && collapsed[key].indexOf(macValue) !== -1) {
-            leaked.push(key)
+          if (key === "searchText") continue
+          // Arrays too: `metaColumns` and `inlineColumns` are drawn cell by cell.
+          var cells = Array.isArray(collapsed[key]) ? collapsed[key] : [collapsed[key]]
+          for (var cj = 0; cj < cells.length; cj++) {
+            if (typeof cells[cj] === "string" && cells[cj].indexOf(macValue) !== -1) {
+              leaked.push(key)
+              break
+            }
           }
         }
         check("REQ-B21: no collapsed row renders it", 0, leaked.length)

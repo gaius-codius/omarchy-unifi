@@ -889,23 +889,18 @@ Panel {
             }
           }
 
-          // REQ-B10. Three pages, one row of chips. `Ui/ButtonGroup` is one
-          // Tab stop rather than one per chip, and this panel drives it through
-          // `cursorIndex` rather than giving it Tab focus — which is the path
-          // the host's own bar panels use and the one its source says they use
-          // (host-contract §7). Giving it focus as well would put two
-          // independent notions of "which chip" on screen at once.
+          // REQ-B10. Three pages, one row of tabs, and one Tab stop for the
+          // row: none of the tabs takes Qt focus, and Left/Right move between
+          // pages through the panel's own key handling.
           //
           // Shown only when there is a snapshot: Devices and Clients over no
           // reading are two empty pages and a third that explains why, and the
           // explanation is the one worth being on.
-          // Wrapped so the segments stop can show a focus ring of its own.
-          // The ring is drawn HERE and not by the group, because the group's
-          // own cursor painting is what made selection ambiguous — see the note
-          // on `cursorIndex` below. Focus and selection are two facts and now
-          // have two marks: a ring around the control says where the keyboard
-          // is, the chip fill says which page you are on, and neither moves
-          // when the other changes.
+          //
+          // Wrapped so the tabs stop can show a focus ring of its own. Focus
+          // and selection are two facts with two marks: the ring around the row
+          // says where the keyboard is, the tab's fill says which page you are
+          // on, and neither moves when the other changes.
           Item {
             id: segmentsFrame
             width: parent.width

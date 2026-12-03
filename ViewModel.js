@@ -1030,8 +1030,10 @@ function browseClientRow(client, uplinkName, nowWall, hide) {
     // site's worth of clients is a list and not a scroll. Connected-since moved
     // to the expanded detail, where it sits beside the absolute instant.
     compact: true,
+    // The uplink without "via": a fixed column after the address says it,
+    // and the four characters were a third of the room the column has.
     inlineColumns: [ipText,
-      uplinkName !== "" && omit.uplink !== true ? "via " + uplinkName : ""],
+      uplinkName !== "" && omit.uplink !== true ? uplinkName : ""],
     searchText: haystackOf([nameText, entry.ipAddress, entry.macAddress,
       entry.type, uplinkName])
   }
