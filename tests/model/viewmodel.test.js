@@ -3657,21 +3657,16 @@ test("SPEC-AMD-15: verdict tone, one-line client rows, connected time in the det
     ipAddress: "192.0.2.40", connectedAt: "2026-01-12T09:14:00Z" })
   const snapshot = snapshotWith([sw], [record])
 
-  // One line: address and uplink inline, the type at the right.
+  // One line: the name and the address. Type and uplink are in the detail.
   const row = ViewModel.clientListModel(snapshot, { nowWall: at + 3 * 86400 }).rows[0]
   assert.strictEqual(row.compact, true)
-  assert.deepStrictEqual(row.inlineColumns, ["192.0.2.40", "Core switch"])
-  assert.strictEqual(row.tokenText, "Wired")
+  assert.deepStrictEqual(row.inlineColumns, ["192.0.2.40", ""])
   // Devices keep their two lines.
   assert.strictEqual(ViewModel.browseDeviceRow(sw).compact, false)
   assert.deepStrictEqual(ViewModel.browseDeviceRow(sw).inlineColumns, ["", ""])
-
-  // What the chooser already says is not repeated on every row.
-  const typed = ViewModel.clientListModel(snapshot, { type: "WIRED" }).rows[0]
-  assert.strictEqual(typed.tokenText, "")
-  const scoped = ViewModel.clientListModel(snapshot, { uplink: "sw" }).rows[0]
-  assert.deepStrictEqual(scoped.inlineColumns, ["192.0.2.40", ""])
-  assert.strictEqual(scoped.tokenText, "Wired")
+  const open = ViewModel.clientListModel(snapshot, { expandedId: "1" }).expandedDetail
+  assert.strictEqual(open.rows.find((r) => r.key === "type").value, "Wired")
+  assert.strictEqual(open.rows.find((r) => r.key === "uplink").value, "Core switch")
 
   // Connected-since lives in the detail now, after the absolute instant.
   const detail = ViewModel.clientListModel(snapshot,

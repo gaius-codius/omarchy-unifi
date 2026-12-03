@@ -41,7 +41,7 @@ otherwise undiscoverable.
 |---|---|
 | D1 | The pages ship **in v1**. Phase 13 (manual QA, packaging, release) runs after them, so the manual observations are made once, against the final panel. |
 | D2 | Navigation is a **segmented control** at the top of the panel — Overview / Devices / Clients — not a drill-in stack and not a second bar item. |
-| D3 | Client rows show **name, IP and uplink**; the MAC address appears only when a row is expanded. (On one line since SPEC-AMD-15; the uplink is left off while the page is scoped to that device.) |
+| D3 | Client rows show **name, IP and uplink**; the MAC address appears only when a row is expanded. (SPEC-AMD-15: the row is now name and IP only; the uplink is in the detail.) |
 | D4 | Per-device detail **is** fetched, reversing an earlier recommendation. See §4. |
 | D5 | The **private controller API is deferred**, not rejected. See §11. |
 
@@ -363,16 +363,15 @@ connected-since in the detail.)*
 it is on the collapsed row as unlabelled context, which is legible at a glance
 and not something a reader can act on.
 
-*Amended by SPEC-AMD-15, 2026-12-03:* **a client row is one line** — name, IP,
-the uplink device's name, and the type word at the right. The uplink drops the
-"via" prefix inline: its fixed column after the address says what it is, and the
-prefix took a third of the room the column has. The IP column is sized to fit
-any IPv4 address, so an address is never elided. Connected-since
-leaves the row for the detail, where the Connected value reads as the absolute
-instant followed by the relative time; REQ-B17 still governs it. What the page's
-filter already names is not repeated per row: no type word while a type chip is
-selected, and no "via" while the page is scoped to a device (SPEC-AMD-14). The
-device row keeps its two lines.
+*Amended by SPEC-AMD-15, 2026-12-03:* **a client row is one line: the
+client's name, and its IP address** in a fixed column at the right edge, sized to
+fit any IPv4 address so an address is never elided. The type word, the uplink
+and connected-since leave the row for the detail, which gains a **Type** row; the
+Connected value there reads as the absolute instant followed by the relative
+time, and REQ-B17 still governs it. The page's chips still filter on type and on
+a device (SPEC-AMD-14). The device row keeps its two lines. With every field on
+it, the row was busy rather than informative: the type and uplink repeated down
+the whole list, and the page's own filters already answer both questions.
 
 The same amendment changes three things above the lists. The panel header draws
 **no health glyph** — the bar item carries REQ-001's glyph, and the header

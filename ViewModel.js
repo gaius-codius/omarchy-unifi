@@ -988,11 +988,8 @@ function clientTypeWord(type) {
   return known === undefined ? type : known
 }
 
-// `hide` names what the page's filter already says, so the row need not repeat
-// it on every line: `type` under a type chip, `uplink` under a device scope.
-function browseClientRow(client, uplinkName, nowWall, hide) {
+function browseClientRow(client, uplinkName, nowWall) {
   const entry = client || {}
-  const omit = hide || {}
   const nameText = clientDisplayName(entry)
   const ip = typeof entry.ipAddress === "string" && entry.ipAddress !== ""
     ? entry.ipAddress : ""
@@ -1016,7 +1013,7 @@ function browseClientRow(client, uplinkName, nowWall, hide) {
     // rather than two delegates that look alike.
     secondaryText: ipText,
     typeText: clientTypeWord(entry.type),
-    tokenText: omit.type === true ? "" : clientTypeWord(entry.type),
+    tokenText: clientTypeWord(entry.type),
     // A client is never urgent on this axis: it is connected, or it is not in
     // the list at all. Present so the two row shapes stay identical.
     tokenUrgent: false,
@@ -1026,14 +1023,15 @@ function browseClientRow(client, uplinkName, nowWall, hide) {
     // Fixed slots, as on the device row: the uplink, then connected-since.
     metaColumns: [uplinkName !== "" ? "via " + uplinkName : "",
       connected !== "" ? "connected " + connected : ""],
-    // SPEC-AMD-15: a client is one line — name, address, uplink, type — so a
-    // site's worth of clients is a list and not a scroll. Connected-since moved
-    // to the expanded detail, where it sits beside the absolute instant.
+    // SPEC-AMD-15: a client is one line — name and address — so a site's
+    // worth of clients is a list and not a scroll. Connected-since moved to the
+    // expanded detail, where it sits beside the absolute instant.
     compact: true,
-    // The uplink without "via": a fixed column after the address says it,
-    // and the four characters were a third of the room the column has.
-    inlineColumns: [ipText,
-      uplinkName !== "" && omit.uplink !== true ? uplinkName : ""],
+    // SPEC-AMD-15: name and address only. The type and the uplink were on
+    // every row and made the list busy; they are in the detail, and the
+    // chips filter on both. The second slot is kept empty so the row shape
+    // matches the device row's.
+    inlineColumns: [ipText, ""],
     searchText: haystackOf([nameText, entry.ipAddress, entry.macAddress,
       entry.type, uplinkName])
   }
@@ -1318,6 +1316,8 @@ function clientDetail(client, uplinkName, nowWall) {
       // and it is rendered only because the user expanded the row.
       { key: "mac", label: "MAC", value: formatOptional(entry.macAddress),
         copy: copyableValue(entry.macAddress) },
+      // The connection type, which SPEC-AMD-15 took off the collapsed row.
+      { key: "type", label: "Type", value: clientTypeWord(entry.type) },
       { key: "access", label: "Access", value: formatOptional(entry.accessType) },
       { key: "uplink", label: "Uplink", value: uplinkName === "" ? "unknown" : uplinkName },
       // The absolute instant, then how long ago (REQ-B17): the relative time
@@ -1655,8 +1655,7 @@ function clientListModel(snapshot, ui) {
   for (let i = 0; i < listed.length; i++) {
     if (scope !== "" && (listed[i] || {}).uplinkDeviceId !== scope) continue
     const uplink = uplinkNameFor(names, (listed[i] || {}).uplinkDeviceId)
-    const row = browseClientRow(listed[i], uplink, nowWall,
-      { type: type !== "", uplink: scope !== "" })
+    const row = browseClientRow(listed[i], uplink, nowWall)
     // The RAW type, matched exactly — `row.typeText` is the rendered word and
     // an unknown type renders as itself, so matching on the rendering would
     // work by accident for three of the four known types and not for VPN.
