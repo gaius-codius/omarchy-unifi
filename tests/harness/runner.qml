@@ -1121,13 +1121,16 @@ ShellRoot {
                        vm.lastUpdateText)
         checkPanelText("the verdict is drawn in sentence case",
                        vm.headlineWord)
-        var glyph = findByObjectName(panelWidget, "unifi-hero-glyph", 0)
+        var hero = findByObjectName(panelWidget, "unifi-hero", 0)
         var refresh = findByObjectName(panelWidget, "unifi-refresh", 0)
-        if (glyph === null || refresh === null) {
-          bad("the hero carries Refresh", "glyph=" + glyph + " refresh=" + refresh)
+        if (hero === null || refresh === null) {
+          bad("the hero carries Refresh", "hero=" + hero + " refresh=" + refresh)
         } else {
-          check("the hero carries Refresh", glyph.parent, refresh.parent)
+          check("the hero carries Refresh", hero, refresh.parent)
         }
+        // The panel hero has no health glyph: the bar item carries it.
+        check("the panel hero draws no glyph", null,
+              findByObjectName(panelWidget, "unifi-hero-glyph", 0))
       }
     })
 
@@ -1157,19 +1160,11 @@ ShellRoot {
         // wrong". Asserted on the glyph, not on the model — the descriptor
         // being right does not put a dot on the bar.
         var barGlyph = findByObjectName(panelWidget, "unifi-bar-glyph", 0)
-        var heroGlyph = findByObjectName(panelWidget, "unifi-hero-glyph", 0)
-        if (barGlyph === null || heroGlyph === null) {
-          bad("both glyphs exist", "bar=" + barGlyph + " hero=" + heroGlyph)
+        if (barGlyph === null) {
+          bad("the bar glyph exists", "bar=" + barGlyph)
           return
         }
         check("the bar glyph carries the badge", true, barGlyph.showBadge)
-        check("the panel hero carries it too", true, heroGlyph.showBadge)
-        // AMD-13 / REQ-001a: the hero shares the bar item's evaluator rather
-        // than restating the table, so it must resolve to the BAR's colour and
-        // not to the Commons fallback. The stub's colours differ from the
-        // theme's precisely so this can tell the two apart.
-        check("the hero glyph takes its colour from the bar",
-              String(panelWidget.bar.barForeground), String(heroGlyph.glyphColor))
 
         // REQ-008a: two gateways, and the second has no statistics at all —
         // a different fact from one metric being unknown.

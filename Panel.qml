@@ -671,13 +671,6 @@ Panel {
     lastHoverPoint = null
   }
 
-  // REQ-001a lives in exactly one file. The panel hero needs the same
-  // descriptor-to-token mapping the bar item uses, so it shares the evaluator
-  // rather than restating it. A second copy of the table is how a theme change
-  // ends up half applied — the bar item re-themed and the hero still on the old
-  // palette.
-  readonly property HealthColor health: HealthColor { bar: root.bar }
-
   TextMetrics {
     id: compactMetrics
     font.family: root.fontFamily
@@ -811,28 +804,20 @@ Panel {
           // `trailingControl` for a reason that outlives the hero: that
           // property is a `Component`, and an item built from a Component is
           // out of reach of `focusedItem()`, which has to return it by id.
+          //
+          // No glyph. The health glyph sat to the left of these lines and
+          // repeated what the bar item the user just clicked already shows,
+          // while pushing the title off the left edge the rest of the panel
+          // aligns to. The verdict line says the same thing in words.
           Item {
             id: hero
+            objectName: "unifi-hero"
             width: parent.width
-            implicitHeight: Math.max(heroGlyph.implicitHeight, heroLabels.implicitHeight,
-                                     refreshButton.implicitHeight)
-
-            UnifiGlyph {
-              id: heroGlyph
-              objectName: "unifi-hero-glyph"
-              anchors.left: parent.left
-              anchors.verticalCenter: parent.verticalCenter
-              iconSize: Commons.Style.font.display
-              glyphColor: health.colorFor(root.vm.rendering)
-              badgeColor: root.urgent
-              fontFamily: root.fontFamily
-              showBadge: root.vm.rendering ? root.vm.rendering.badge === true : false
-            }
+            implicitHeight: Math.max(heroLabels.implicitHeight, refreshButton.implicitHeight)
 
             Column {
               id: heroLabels
-              anchors.left: heroGlyph.right
-              anchors.leftMargin: Commons.Style.space(14)
+              anchors.left: parent.left
               anchors.right: refreshButton.left
               anchors.rightMargin: Commons.Style.spacing.lg
               anchors.verticalCenter: parent.verticalCenter
@@ -844,8 +829,7 @@ Panel {
                 color: root.foreground
                 font.family: root.fontFamily
                 // The largest type in the panel, at regular weight: size alone
-                // makes it the title, and a bold 14 px beside a 24 px glyph
-                // read as a label that had lost its title. 1.75 × body is the
+                // makes it the title. 1.75 × body is the
                 // design's 21 px at the default 12, and scales with the user's
                 // font size as the tokens do; no token sits between `heading`
                 // (16) and `display` (24).
