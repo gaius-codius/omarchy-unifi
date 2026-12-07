@@ -441,8 +441,10 @@ class SetupAcceptance(SetupCertificates):
             self.assertTrue(os.path.exists(os.path.join(config_dir, 'commit.json')))
 
     def test_unsupported_version_never_saves(self):
+        # SPEC-AMD-16: only versions newer than every tested one are tried, so
+        # an older line is the case that is still refused.
         def handler(request, index):
-            return self.response({'applicationVersion': '99.0.0'})
+            return self.response({'applicationVersion': '8.0.0'})
         context = setup.tlsctx.build_context(ca_pem=ssl.DER_cert_to_PEM_cert(self.der))
         with tls_stub.TlsStub(self.cert, self.key, handler=handler) as server, \
                 mock.patch.object(setup.shutil, 'which', return_value='/mock/omarchy'), \

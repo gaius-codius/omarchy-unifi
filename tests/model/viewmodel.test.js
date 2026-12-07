@@ -1092,6 +1092,17 @@ test("REQ-013a: a warning row keeps its code beside its sentence", () => {
   assert.strictEqual(ViewModel.warningRows(null).length, 0)
 })
 
+test("SPEC-AMD-16: an untested controller version is listed, naming the version", () => {
+  const rows = ViewModel.warningRows([
+    { code: "untested_version",
+      message: "UniFi Network 12.0 has not been tested with this plugin.",
+      detail: { version: "12.0" } }
+  ])
+  assert.strictEqual(rows.length, 1)
+  assert.strictEqual(rows[0].code, "untested_version")
+  assert.ok(rows[0].text.includes("12.0"))
+})
+
 test("UX-006a: the discovered sites come out of the warning that carries them", () => {
   const sites = ViewModel.sitesFromWarnings([
     { code: "insecure_tls", message: "x" },

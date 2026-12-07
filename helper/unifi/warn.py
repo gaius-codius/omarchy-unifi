@@ -42,6 +42,8 @@ CODES = (
     "retry_after_clamped",
     "retry_after_ignored",
     "stderr_bound_exceeded",
+    # SPEC-AMD-16: a controller newer than every tested version.
+    "untested_version",
 )
 
 MAX_ENTRIES = 32
@@ -66,6 +68,7 @@ MESSAGES = {
     "retry_after_clamped": "The controller asked for an implausibly long retry delay.",
     "retry_after_ignored": "The controller sent a retry delay that could not be read.",
     "stderr_bound_exceeded": "The helper produced more diagnostic output than it may emit.",
+    "untested_version": "This UniFi Network version has not been tested with this plugin.",
 }
 
 

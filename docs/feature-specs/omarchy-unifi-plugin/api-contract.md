@@ -432,3 +432,24 @@ renamed or retyped.
 §12b recorded field names for the detail route but not for its radios, so some
 of these may predate 11.0. The plugin ignores all of them. `(11, 0)` joins
 `version_gate.TESTED_VERSIONS` on this evidence.
+
+## §12d — Network 11.1 check, 2026-12-07
+
+The same UDM Pro, upgraded to Network **11.1.61**, with the user's approval.
+One read-only batch over the six allowlisted routes, with the gate widened in
+memory. The per-device routes were read for one device. Field names and types
+only were compared; no values entered this file.
+
+The 0.3.0 helper rejected the console as `unsupported`. The batch succeeded:
+`ok: true`, with the same two warnings as on 10.6 and 11.0 (`custom_ca_in_use`,
+`site_auto_selected`).
+
+Every route returned the same top-level fields as on 11.0: `info` one field,
+`sites` three per record, the device list eleven, the client list eight,
+`statistics/latest` and the device detail as recorded in §12b and §12c. No field
+the plugin reads was removed, renamed or retyped. `(11, 1)` joins
+`version_gate.TESTED_VERSIONS` on this evidence.
+
+The same day, SPEC-AMD-16 stopped refusing versions newer than every tested
+one: they run with an `untested_version` warning instead. A check like this one
+still moves a version from untested to tested.

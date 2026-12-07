@@ -1982,6 +1982,8 @@ class WarningCodes(unittest.TestCase):
             "device_detail_truncated", "device_detail_unavailable",
             "devices_truncated", "clients_truncated", "envelope_truncated",
             "gateway_list_truncated",
+            # SPEC-AMD-16.
+            "untested_version",
         ]))
         # DEV-5 retired this one. Asserted by name, because a code deleted from
         # the tuple and left in `MESSAGES` would pass the equality above while
@@ -2907,7 +2909,7 @@ class VersionGate(unittest.TestCase):
         # accounted for in the module's own comment, so adding one without
         # saying where it came from fails the build.
         self.assertEqual(version_gate.TESTED_VERSIONS,
-                         ((9, 1), (10, 6), (11, 0)))
+                         ((9, 1), (10, 6), (11, 0), (11, 1)))
         source = inspect.getsource(version_gate)
         for major, minor in version_gate.TESTED_VERSIONS:
             marker = "#   (%d, %d)" % (major, minor)
@@ -2924,6 +2926,7 @@ class VersionGate(unittest.TestCase):
         # And the gate is still a gate: a neighbouring minor is not implied.
         self.assertFalse(version_gate.is_supported("10.5.0"))
         self.assertFalse(version_gate.is_supported("10.7.0"))
+        self.assertFalse(version_gate.is_untested_newer("10.7.0"))
 
     def test_the_11_0_entry_is_the_version_observed_after_the_upgrade(self):
         # api-contract.md §12c: the same console after its upgrade, 2026-11-11.
@@ -2931,8 +2934,38 @@ class VersionGate(unittest.TestCase):
         self.assertEqual(version_gate.check({"applicationVersion": "11.0.99"}),
                          "11.0.99")
         # The next minor is not implied by this one.
-        self.assertFalse(version_gate.is_supported("11.1.0"))
         self.assertFalse(version_gate.is_supported("12.0.0"))
+
+    def test_the_11_1_entry_is_the_version_observed_on_2026_12_07(self):
+        # api-contract.md §12d.
+        self.assertTrue(version_gate.is_supported("11.1.61"))
+        sink = warn.Warnings()
+        self.assertEqual(version_gate.check({"applicationVersion": "11.1.61"},
+                                            warnings=sink), "11.1.61")
+        self.assertEqual(sink.codes(), [])
+        self.assertFalse(version_gate.is_supported("11.2.0"))
+
+    def test_a_newer_untested_version_runs_with_a_warning(self):
+        # SPEC-AMD-16: a controller update is not an outage. A version newer
+        # than every tested one passes the gate, and the warning names it.
+        for reported, label in (("11.2.0", "11.2"), ("12.0.3", "12.0"),
+                                ("99.9.9-rc1", "99.9")):
+            with self.subTest(version=reported):
+                sink = warn.Warnings()
+                self.assertEqual(version_gate.check(
+                    {"applicationVersion": reported}, warnings=sink), reported)
+                entries = sink.to_list()
+                self.assertEqual([e["code"] for e in entries],
+                                 ["untested_version"])
+                self.assertEqual(entries[0]["detail"], {"version": label})
+                self.assertIn(label, entries[0]["message"])
+                self.assertFalse(version_gate.is_supported(reported))
+                self.assertTrue(version_gate.is_untested_newer(reported))
+
+    def test_a_newer_version_passes_without_a_collector(self):
+        # scripts/setup calls the gate too, and may pass no collector.
+        self.assertEqual(version_gate.check({"applicationVersion": "12.0.0"}),
+                         "12.0.0")
 
     def test_the_synthetic_entry_matches_the_fixture_corpus(self):
         with open(os.path.join(_REPO, "tests", "fixtures", "api", "scenarios",
@@ -2949,7 +2982,9 @@ class VersionGate(unittest.TestCase):
     def test_an_untested_version_is_unsupported_not_a_transport_failure(self):
         # The whole point of R2: a shape change must not surface as an
         # authentication or connectivity problem the user then chases.
-        for reported in ("10.4.57", "8.9.0", "9.2.0", "1.0.0"):
+        # SPEC-AMD-16 narrowed this to versions that are NOT newer than every
+        # tested one: older lines, and gaps between tested lines.
+        for reported in ("10.4.57", "8.9.0", "9.2.0", "1.0.0", "10.7.0"):
             with self.subTest(version=reported):
                 with self.assertRaises(errors.UnsupportedError) as caught:
                     version_gate.check({"applicationVersion": reported})
@@ -3483,7 +3518,7 @@ class CollectionPolicy(unittest.TestCase):
         self.config = config_module.Config(
             "https://192.0.2.9/proxy/network/integration", None, None, False)
 
-    def responder(self, overrides=None, sites=1):
+    def responder(self, overrides=None, sites=1, version="9.1.0"):
         """A `get_json` double that answers by route name."""
         overrides = overrides or {}
         site_records = [{"id": normalize_inputs.uid(1 + i), "name": "Site %d" % i}
@@ -3495,7 +3530,7 @@ class CollectionPolicy(unittest.TestCase):
                     "totalCount": len(records), "data": records}
 
         bodies = {
-            "info": {"applicationVersion": "9.1.0"},
+            "info": {"applicationVersion": version},
             "sites": page(site_records),
             "devices": page(devices),
             "clients": page([{"id": normalize_inputs.uid(500 + i)}
@@ -3636,6 +3671,31 @@ class CollectionPolicy(unittest.TestCase):
         batch = self.run_batch(sites=3)
         self.assertEqual(batch.site_id, normalize_inputs.uid(2))
         self.assertNotIn("site_auto_selected", self.warnings.codes())
+
+    def test_a_newer_untested_version_completes_with_a_warning(self):
+        # SPEC-AMD-16: the whole batch runs, and the panel is told why to trust
+        # it a little less.
+        batch = self.run_batch(version="12.0.1")
+        self.assertEqual(batch.data["counts"]["clients"], 42)
+        self.assertIn("untested_version", self.warnings.codes())
+
+    def test_an_untested_version_names_itself_when_its_data_is_unreadable(self):
+        broken = {"devices": errors.MalformedResponseError(
+            "The device list was not the expected shape.")}
+        with self.assertRaises(errors.MalformedResponseError) as caught:
+            self.run_batch(overrides=dict(broken), version="12.0.1")
+        self.assertIn("UniFi Network 12.0 is untested", caught.exception.message)
+        self.assertIn("The device list was not the expected shape.",
+                      caught.exception.message)
+        self.assertLessEqual(len(caught.exception.message), 256)
+
+    def test_a_tested_version_keeps_the_plain_malformed_message(self):
+        broken = {"devices": errors.MalformedResponseError(
+            "The device list was not the expected shape.")}
+        with self.assertRaises(errors.MalformedResponseError) as caught:
+            self.run_batch(overrides=dict(broken))
+        self.assertEqual(caught.exception.message,
+                         "The device list was not the expected shape.")
 
     def test_the_version_gate_runs_before_anything_else_is_requested(self):
         def get_json(request, credential, context, deadline, warnings=None):
