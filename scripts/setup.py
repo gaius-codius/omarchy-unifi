@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(_HERE), 'helper'))
-from unifi import credential, deadline, errors, pagination, paths, routes, tlsctx, transport, version_gate
+from unifi import credential, deadline, errors, pagination, paths, routes, tlsctx, transport, version_gate, warn
 import configure
 
 PLUGIN = 'gaius-codius.unifi'
@@ -262,7 +262,11 @@ def read_key(args, interactive):
 def discover_sites(root, key, context):
     budget = deadline.Deadline()
     info, _ = transport.get_json(routes.build(root, 'info'), key, context, budget)
-    version_gate.check(info)
+    notes = warn.Warnings()
+    version_gate.check(info, warnings=notes)
+    for note in notes.to_list():
+        # SPEC-AMD-16: a newer, untested version is tried, not refused.
+        print('Note: ' + note['message'] + ' It will be tried, and the panel will say so.')
     def fetch(offset, limit):
         return transport.get_json(routes.build(root, 'sites', offset=offset, limit=limit), key, context, budget)
     result = pagination.collect(fetch)

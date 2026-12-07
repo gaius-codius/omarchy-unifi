@@ -1092,6 +1092,17 @@ test("REQ-013a: a warning row keeps its code beside its sentence", () => {
   assert.strictEqual(ViewModel.warningRows(null).length, 0)
 })
 
+test("SPEC-AMD-16: an untested controller version is listed, naming the version", () => {
+  const rows = ViewModel.warningRows([
+    { code: "untested_version",
+      message: "UniFi Network 12.0 has not been tested with this plugin.",
+      detail: { version: "12.0" } }
+  ])
+  assert.strictEqual(rows.length, 1)
+  assert.strictEqual(rows[0].code, "untested_version")
+  assert.ok(rows[0].text.includes("12.0"))
+})
+
 test("UX-006a: the discovered sites come out of the warning that carries them", () => {
   const sites = ViewModel.sitesFromWarnings([
     { code: "insecure_tls", message: "x" },
@@ -3639,4 +3650,61 @@ test("device scope: wiring, exclusivity, gone devices, long names, `f` and `c`",
     "2 or more — the client list is truncated")
   const cutIdle = ViewModel.deviceListModel(cut, { expandedId: "idle" }).expandedDetail
   assert.strictEqual(ViewModel.clientsLinkOf(cutIdle), "")
+})
+
+test("SPEC-AMD-15: verdict tone, one-line client rows, connected time in the detail", () => {
+  // The verdict carries the health colour the panel no longer draws as a glyph.
+  assert.strictEqual(ViewModel.headlineTone("green"), "normal")
+  assert.strictEqual(ViewModel.headlineTone("amber"), "urgent")
+  assert.strictEqual(ViewModel.headlineTone("red"), "urgent")
+  assert.strictEqual(ViewModel.headlineTone("grey"), "dim")
+  assert.strictEqual(ViewModel.headlineTone("valueOf"), "dim")
+  assert.strictEqual(build().headlineTone, "normal")
+  assert.strictEqual(ViewModel.forNullService().headlineTone, "dim")
+
+  const sw = device({ id: "sw", name: "Core switch" })
+  const at = Date.parse("2026-01-12T09:14:00Z") / 1000
+  const record = client({ id: "1", name: "nas", type: "WIRED", uplinkDeviceId: "sw",
+    ipAddress: "192.0.2.40", connectedAt: "2026-01-12T09:14:00Z" })
+  const snapshot = snapshotWith([sw], [record])
+
+  // One line: the name and the address. Type and uplink are in the detail.
+  const row = ViewModel.clientListModel(snapshot, { nowWall: at + 3 * 86400 }).rows[0]
+  assert.strictEqual(row.compact, true)
+  assert.deepStrictEqual(row.inlineColumns, ["192.0.2.40", ""])
+  // Devices keep their two lines.
+  assert.strictEqual(ViewModel.browseDeviceRow(sw).compact, false)
+  assert.deepStrictEqual(ViewModel.browseDeviceRow(sw).inlineColumns, ["", ""])
+  const open = ViewModel.clientListModel(snapshot, { expandedId: "1" }).expandedDetail
+  assert.strictEqual(open.rows.find((r) => r.key === "type").value, "Wired")
+  assert.strictEqual(open.rows.find((r) => r.key === "uplink").value, "Core switch")
+
+  // Connected-since lives in the detail now, after the absolute instant.
+  const detail = ViewModel.clientListModel(snapshot,
+    { expandedId: "1", nowWall: at + 3 * 86400 }).expandedDetail
+  const connected = detail.rows.find((r) => r.key === "connected").value
+  assert.ok(connected.indexOf(ViewModel.formatInstant("2026-01-12T09:14:00Z")) === 0, connected)
+  assert.ok(connected.endsWith("·  3d ago"), connected)
+  // With no clock, only the instant.
+  const noClock = ViewModel.clientListModel(snapshot, { expandedId: "1" }).expandedDetail
+  assert.strictEqual(noClock.rows.find((r) => r.key === "connected").value,
+    ViewModel.formatInstant("2026-01-12T09:14:00Z"))
+})
+
+test("REQ-B17 under SPEC-AMD-15: an open client's Connected value advances on a tick", () => {
+  const at = Date.parse("2026-01-12T09:14:00Z") / 1000
+  const record = client({ id: "1", name: "nas", connectedAt: "2026-01-12T09:14:00Z" })
+  const snapshot = snapshotWith([], [record])
+  const connectedAt = (now) => {
+    const list = ViewModel.clientListModel(snapshot, { expandedId: "1", nowWall: now })
+    assert.strictEqual(list.expandedId, "1", "the row stays open across the tick")
+    return list.expandedDetail.rows.find((r) => r.key === "connected").value
+  }
+  const before = connectedAt(at + 30)
+  const after = connectedAt(at + 3 * 86400)
+  assert.notStrictEqual(before, after)
+  // The absolute instant does not move; only the relative half does.
+  const absolute = ViewModel.formatInstant("2026-01-12T09:14:00Z")
+  assert.ok(before.indexOf(absolute) === 0 && after.indexOf(absolute) === 0)
+  assert.ok(after.endsWith("3d ago"), after)
 })

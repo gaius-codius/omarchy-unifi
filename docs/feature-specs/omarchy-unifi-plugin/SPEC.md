@@ -1003,7 +1003,9 @@ release passes the §12 checks. *Amended 2026-09-10 (SPEC-AMD-11): originally
 4.0.2-1.* UniFi Network compatibility is recorded as a
 tested-version matrix; an unsupported version or a missing required capability
 produces an explicit `unsupported` error rather than being misreported as an
-authentication or connectivity failure.
+authentication or connectivity failure. *Amended 2026-12-07 (SPEC-AMD-16): a
+version newer than every tested one runs with an `untested_version` warning; see
+R2.*
 
 Rollout: installed as a **user** plugin under
 `~/.config/omarchy/plugins/gaius-codius.unifi/`. No file under `/usr/share/omarchy/` is
@@ -1464,6 +1466,14 @@ manifest defaults must agree. Mitigated by AC-032's equality assertion.
 R2: `/v1/info` returns only `applicationVersion`, so capability gating is
 coarse version-string comparison against a tested matrix. An untested version is
 `unsupported` with an explicit message rather than best-effort parsing.
+*Amended 2026-12-07 (SPEC-AMD-16):* a version **newer than every tested one**
+is tried rather than refused, with an `untested_version` warning that names it.
+Every controller update was an outage until the matrix was edited, and every
+update observed (10.6 → 11.0 → 11.1) only added fields. The batch still
+validates each response, so a real shape change fails as `malformed_response`,
+and its message names the untested version as the likely cause. An older
+untested version, a gap between tested versions, or an unreadable version is
+still `unsupported`.
 
 R3: The API documents no `Retry-After` header and no non-200 responses, so 429
 and backoff handling can only be fixture-tested until observed on a real

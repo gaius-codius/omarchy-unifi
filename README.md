@@ -4,7 +4,7 @@ Check your UniFi network from the Omarchy bar. Click the icon to find offline
 or impaired devices, see connected clients, and browse device details. The
 plugin only reads from your controller; it never changes its configuration.
 
-Tested with a UDM Pro running UniFi Network 10.6.101 and 11.0.99, with manual
+Tested with a UDM Pro running UniFi Network 10.6.101, 11.0.99 and 11.1.61, with manual
 checks across three Omarchy themes including one light theme.
 
 ## Screenshots
@@ -31,16 +31,18 @@ You'll need:
 - Omarchy **4.0.3-1** with Quickshell **0.3.1-1**, or Omarchy **4.5.0-3** with
   Quickshell **0.3.2** and Qt **6.12**.
 - Python **3.9 or newer**. No pip packages are needed.
-- UniFi Network **10.6.x** or **11.0.x** for hardware-tested support, with the
+- UniFi Network **10.6.x**, **11.0.x** or **11.1.x** for hardware-tested support, with the
   Network Integration API available.
 - A dedicated API key from your UniFi console: **Settings → Control Plane →
   Integrations** (older firmware: **Settings → System → Advanced**). Copy the
   key when you create it; the console won't show it again.
 
 The helper also accepts **9.1.x**, but that line has not been validated on
-hardware. Other versions are rejected. If yours is unsupported,
-[open an issue](https://github.com/gaius-codius/omarchy-unifi/issues) with its
-`applicationVersion`.
+hardware. A **newer** version than these still works: the panel shows a warning
+naming it as untested, so a controller update doesn't take the widget down. If
+that version breaks something, the error says so. Older versions are rejected.
+Either way, [open an issue](https://github.com/gaius-codius/omarchy-unifi/issues)
+with its `applicationVersion`.
 
 **WAN monitoring has a limitation:** the tested UDM Pro doesn't identify itself
 as a gateway through the API. On that controller, WAN status is unknown, gateway
@@ -131,7 +133,8 @@ configuration until the new one is verified.
 | Problem | What to do |
 |---|---|
 | No widget or updates | Add the widget to the bar; enabling the plugin alone doesn't start its service. |
-| Unsupported controller version | Use a supported version; only 10.6.x and 11.0.x have been tested on hardware. |
+| Unsupported controller version | The controller is older than the tested versions (10.6.x, 11.0.x and 11.1.x). Update it. |
+| "Not been tested with this plugin" warning | The controller is newer than the tested versions. The widget keeps working; open an issue so the version can be checked. |
 | TLS error | The console's certificate may have changed. Run setup again; see the [setup guide](docs/controller-setup.md). |
 | Times out, or can't be reached, while the internet works | A VPN may be routing local traffic away; for example, a Tailscale exit node without LAN access. Turn it off, or allow LAN access, and check that `https://<console-ip>` loads. |
 | Controller can't be reached, or its name won't resolve | Run setup again with the console's IP address (`ip route show default` shows the gateway). A `.local` name breaks after Omarchy updates. |

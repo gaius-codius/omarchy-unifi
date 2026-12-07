@@ -471,7 +471,11 @@ must pass both.
 
 `Ui/Button` (`Ui/Button.qml`): `text` `:23`, `tooltipText` `:25`,
 `hasCursor` `:30`, `focusable` `:31`, `bordered` `:33`, `foreground` `:35`,
-`fontFamily` `:40`, `signal clicked()` `:61`. It carries no `enabled` property
+`fontFamily` `:40`, `signal clicked()` `:61`. Re-verified against Omarchy
+4.5.0-3 on 2026-12-03 for SPEC-AMD-15: **`selected` `:29`**, which paints the
+kit's selected fill, and which REQ-B10's page tabs now use. A borderless Button
+still draws the shared hover-cursor border on hover and under the panel cursor
+(`:117-132`): that is the kit's keyboard-target cue and is kept on purpose. It carries no `enabled` property
 of its own; `enabled` is `QQuickItem`'s and propagates to the internal
 `MouseArea`, which is what makes REQ-011's disabled Refresh actually inert.
 
@@ -493,7 +497,10 @@ is used, which is §15's citation rule and the reason this section exists at all
 `Ui/PanelKeyCatcher` is already cited above and is unchanged.
 
 `Ui/ButtonGroup` (`Ui/ButtonGroup.qml`, exported by `Ui/qmldir:9`) — REQ-B10's
-segmented control. A `Row` `:23` of `Ui/Button` chips.
+segmented control **until SPEC-AMD-15 (2026-12-03)**, which replaced it with a
+`Row` of borderless `Ui/Button`s using `selected`, because the group outlines
+every chip (`:118-121`) and offers no way not to. Kept below as the record of
+how the control was wired while it was used. A `Row` `:23` of `Ui/Button` chips.
 `options` `:26`, `value` `:27`, `foreground` `:28`, `background` `:29`,
 `accent` `:30`, `fontFamily` `:31`, `fontSize` `:32`, `focusable` `:33`,
 `cursorIndex` `:38`, `signal changed(string value)` `:45`,

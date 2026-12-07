@@ -10,10 +10,15 @@
 // The MAC address is not here (REQ-B21 / D3). It appears in `detailRows` and
 // therefore only after a deliberate expansion.
 //
-// The layout is two lines and three columns:
+// A device row is two lines and three columns:
 //
 //   Switch 1 ................................................ Down
 //   USW-Pro-48-PoE    192.168.1.5  ·  up 3d 4h
+//
+// A client row is one line (SPEC-AMD-15): its name, and its address in a
+// fixed column at the right edge.
+//
+//   laptop ..................................... 192.168.20.15
 //
 // The second line's first field is a FIXED column, so whatever follows begins
 // on the same left edge on every row and a list of addresses can be read down
@@ -105,10 +110,27 @@ Item {
       width: parent.width
       implicitHeight: Math.max(primary.implicitHeight, token.implicitHeight)
 
+      // SPEC-AMD-15. A compact row (a client) is its name and its address,
+      // nothing else: the type and the uplink are one expansion away, and the
+      // page's chips filter on both. The address sits in a fixed column at the
+      // right edge, sized to the widest IPv4 address, so the addresses form one
+      // column the eye can run down and none is ever elided.
+      readonly property bool compact: root.row ? root.row.compact === true : false
+      readonly property var inline: root.row && root.row.inlineColumns
+        ? root.row.inlineColumns : ["", ""]
+      readonly property real addressWidth: Math.ceil(widestAddress.advanceWidth)
+
+      TextMetrics {
+        id: widestAddress
+        font.family: root.fontFamily
+        font.pixelSize: Commons.Style.font.caption
+        text: "255.255.255.255"
+      }
+
       Text {
         id: primary
         anchors.left: parent.left
-        anchors.right: token.left
+        anchors.right: header.compact ? inlineAddress.left : token.left
         anchors.rightMargin: Commons.Style.spacing.md
         text: root.row ? root.row.nameText : ""
         color: root.foreground
@@ -118,10 +140,24 @@ Item {
         elide: Text.ElideRight
       }
 
+      Text {
+        id: inlineAddress
+        visible: header.compact
+        anchors.right: parent.right
+        width: header.compact ? header.addressWidth : 0
+        anchors.baseline: primary.baseline
+        text: header.inline[0] || ""
+        color: root._tertiary
+        font.family: root.fontFamily
+        font.pixelSize: Commons.Style.font.caption
+        textFormat: Text.PlainText
+        elide: Text.ElideRight
+      }
+
       // The status word. Never elided and never given a width cap — it is a
-      // fixed vocabulary ("Online", "Down", "Wired", "Wireless"), so it cannot
-      // grow, and the whole point of the column is that it is always in the
-      // same place.
+      // fixed vocabulary ("Online", "Down", ...), so it cannot grow, and the
+      // whole point of the column is that it is always in the same place. Not
+      // drawn on a compact (client) row, whose right edge is the address.
       //
       // `tokenUrgent` and not a class comparison here: the model decides which
       // states are the ones worth colouring (REQ-014), and `down` is not the
@@ -131,6 +167,7 @@ Item {
         id: token
         anchors.right: parent.right
         anchors.baseline: primary.baseline
+        visible: !header.compact
         text: root.row ? root.row.tokenText : ""
         color: (root.row && root.row.tokenUrgent) ? root.urgent : root._tertiary
         font.family: root.fontFamily
@@ -159,7 +196,8 @@ Item {
       readonly property var slots: root.row && root.row.metaColumns
         ? root.row.metaColumns : ["", ""]
       readonly property real columnWidth: Math.round(width * 0.3)
-      visible: secondary.text !== "" || slotA.text !== "" || slotB.text !== ""
+      visible: !header.compact
+        && (secondary.text !== "" || slotA.text !== "" || slotB.text !== "")
       implicitHeight: visible ? secondary.implicitHeight : 0
 
       Text {

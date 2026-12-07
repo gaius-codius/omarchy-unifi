@@ -477,6 +477,7 @@ to parse prose.
 | `retry_after_clamped` | a server `Retry-After` exceeded 24 h (REQ-019) | `{ "requestedSec": …, "clampedSec": 86400 }` |
 | `retry_after_ignored` | `Retry-After` was malformed or in the past | `null` |
 | `stderr_bound_exceeded` | the helper's own stderr hit 4 KiB (DATA-005b) | `null` |
+| `untested_version` | the controller is newer than every tested version, and the batch ran anyway (SPEC-AMD-16) | `{ "version": "12.0" }` |
 
 The service may append warnings of the same shape for conditions it owns —
 invalid inline settings (DATA-002a), a plain-`http` dashboard URL (UX-010) — so

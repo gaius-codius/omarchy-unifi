@@ -77,7 +77,30 @@ def run(config, credential, context, deadline, warnings, budget=None,
         return pagination.collect(fetch_page, budget=budget, warnings=warnings)
 
     # --- required: /v1/info, and the R2 version gate ----------------------
-    application_version = version_gate.check(request("info"))
+    # SPEC-AMD-16: a version newer than every tested one passes with an
+    # `untested_version` warning. If it then returns something this plugin
+    # cannot read, the error says the untested version is the likely cause,
+    # rather than leaving a bare `malformed_response` to be chased.
+    application_version = version_gate.check(request("info"), warnings=warnings)
+    try:
+        return _collect(config, request=request, collection=collection,
+                        deadline=deadline, warnings=warnings,
+                        application_version=application_version)
+    except errors.MalformedResponseError as exc:
+        parsed = version_gate.parse(application_version)
+        if version_gate.is_untested_newer(application_version):
+            # Bounded: the envelope's message limit is 256 characters.
+            exc.message = sanitize.message(
+                "UniFi Network %d.%d is untested and returned data this plugin "
+                "could not read. %s" % (parsed[0], parsed[1], exc.message))
+            exc.args = (exc.message,)
+        raise
+
+
+def _collect(config, request, collection, deadline, warnings,
+             application_version):
+    """Everything after the version gate. Split out so `run` can annotate a
+    malformed response from an untested controller version."""
 
     # --- required: /v1/sites, then DATA-012 site selection ----------------
     sites = _require(collection("sites"), "sites")

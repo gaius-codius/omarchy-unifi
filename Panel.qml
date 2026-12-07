@@ -671,13 +671,6 @@ Panel {
     lastHoverPoint = null
   }
 
-  // REQ-001a lives in exactly one file. The panel hero needs the same
-  // descriptor-to-token mapping the bar item uses, so it shares the evaluator
-  // rather than restating it. A second copy of the table is how a theme change
-  // ends up half applied — the bar item re-themed and the hero still on the old
-  // palette.
-  readonly property HealthColor health: HealthColor { bar: root.bar }
-
   TextMetrics {
     id: compactMetrics
     font.family: root.fontFamily
@@ -811,28 +804,20 @@ Panel {
           // `trailingControl` for a reason that outlives the hero: that
           // property is a `Component`, and an item built from a Component is
           // out of reach of `focusedItem()`, which has to return it by id.
+          //
+          // No glyph. The health glyph sat to the left of these lines and
+          // repeated what the bar item the user just clicked already shows,
+          // while pushing the title off the left edge the rest of the panel
+          // aligns to. The verdict line says the same thing in words.
           Item {
             id: hero
+            objectName: "unifi-hero"
             width: parent.width
-            implicitHeight: Math.max(heroGlyph.implicitHeight, heroLabels.implicitHeight,
-                                     refreshButton.implicitHeight)
-
-            UnifiGlyph {
-              id: heroGlyph
-              objectName: "unifi-hero-glyph"
-              anchors.left: parent.left
-              anchors.verticalCenter: parent.verticalCenter
-              iconSize: Commons.Style.font.display
-              glyphColor: health.colorFor(root.vm.rendering)
-              badgeColor: root.urgent
-              fontFamily: root.fontFamily
-              showBadge: root.vm.rendering ? root.vm.rendering.badge === true : false
-            }
+            implicitHeight: Math.max(heroLabels.implicitHeight, refreshButton.implicitHeight)
 
             Column {
               id: heroLabels
-              anchors.left: heroGlyph.right
-              anchors.leftMargin: Commons.Style.space(14)
+              anchors.left: parent.left
               anchors.right: refreshButton.left
               anchors.rightMargin: Commons.Style.spacing.lg
               anchors.verticalCenter: parent.verticalCenter
@@ -844,8 +829,7 @@ Panel {
                 color: root.foreground
                 font.family: root.fontFamily
                 // The largest type in the panel, at regular weight: size alone
-                // makes it the title, and a bold 14 px beside a 24 px glyph
-                // read as a label that had lost its title. 1.75 × body is the
+                // makes it the title. 1.75 × body is the
                 // design's 21 px at the default 12, and scales with the user's
                 // font size as the tokens do; no token sits between `heading`
                 // (16) and `display` (24).
@@ -854,12 +838,16 @@ Panel {
                 elide: Text.ElideRight
               }
               // The verdict: the one word the panel exists to deliver, on its
-              // own line, in sentence case, at full strength.
+              // own line, in sentence case, at full strength. Its colour is
+              // the model's `headlineTone`: urgent when something needs the
+              // user, dim when unknown, plain when healthy.
               Text {
+                objectName: "unifi-verdict"
                 width: parent.width
                 visible: text !== ""
                 text: root.vm.headlineWord
-                color: root.foreground
+                color: root.vm.headlineTone === "urgent" ? root.urgent
+                  : root.vm.headlineTone === "dim" ? root.dim : root.foreground
                 font.family: root.fontFamily
                 font.pixelSize: Commons.Style.font.body
                 textFormat: Text.PlainText
@@ -893,28 +881,26 @@ Panel {
               hasCursor: root.focusStop === ViewModel.FOCUS_REFRESH
               foreground: root.foreground
               fontFamily: root.fontFamily
-              bordered: true
+              // Borderless: outlined, it was the heaviest thing in the header,
+              // heavier than the site name it sits beside. The kit's hover and
+              // cursor fill still say it is a control.
+              bordered: false
               onClicked: root.doRefresh()
             }
           }
 
-          // REQ-B10. Three pages, one row of chips. `Ui/ButtonGroup` is one
-          // Tab stop rather than one per chip, and this panel drives it through
-          // `cursorIndex` rather than giving it Tab focus — which is the path
-          // the host's own bar panels use and the one its source says they use
-          // (host-contract §7). Giving it focus as well would put two
-          // independent notions of "which chip" on screen at once.
+          // REQ-B10. Three pages, one row of tabs, and one Tab stop for the
+          // row: none of the tabs takes Qt focus, and Left/Right move between
+          // pages through the panel's own key handling.
           //
           // Shown only when there is a snapshot: Devices and Clients over no
           // reading are two empty pages and a third that explains why, and the
           // explanation is the one worth being on.
-          // Wrapped so the segments stop can show a focus ring of its own.
-          // The ring is drawn HERE and not by the group, because the group's
-          // own cursor painting is what made selection ambiguous — see the note
-          // on `cursorIndex` below. Focus and selection are two facts and now
-          // have two marks: a ring around the control says where the keyboard
-          // is, the chip fill says which page you are on, and neither moves
-          // when the other changes.
+          //
+          // Wrapped so the tabs stop can show a focus ring of its own. Focus
+          // and selection are two facts with two marks: the ring around the row
+          // says where the keyboard is, the tab's fill says which page you are
+          // on, and neither moves when the other changes.
           Item {
             id: segmentsFrame
             width: parent.width
@@ -931,54 +917,45 @@ Panel {
               visible: root.focusStop === ViewModel.FOCUS_SEGMENTS
             }
 
-              ButtonGroup {
+              // The page tabs. Not `Ui/ButtonGroup`, which outlines every chip
+              // (ButtonGroup.qml:118-121) — a row of boxes inside the panel's own
+              // border. The same kit `Button`s without the outline: the selected
+              // page carries the kit's selected fill, and the others sit plain.
+              //
+              // Selection is painted by `root.view` alone and never by where the
+              // keyboard is: focus is the ring around the row above. When the
+              // group painted its cursor, the current page wore the hover fill
+              // while the tabs had focus and the selected fill when they did
+              // not — two looks for one state.
+              //
+              // No `onHovered`: the tabs sit at the top of the panel, the mouse
+              // crosses them on the way to everything, and taking the focus stop
+              // in passing would move Tab's starting point unasked. A click does
+              // set it, below.
+              Row {
                 id: segments
-                options: [
-                  { value: "overview", label: "Overview" },
-                  { value: "devices", label: "Devices" },
-                  { value: "clients", label: "Clients" }
-                ]
-                value: root.view
-                // NOT driven from the focus stop any more, and the reason is worth
-                // recording. `cursorIndex` was bound to the selected index whenever
-                // the segments held focus — so the cursor was never on a chip other
-                // than the selected one, and the only thing the binding achieved was
-                // to change how the SELECTED chip was painted depending on where
-                // focus happened to be.
-                //
-                // `Ui/Button` resolves its fill `hot` before `selected`
-                // (Ui/Button.qml:112-117), and `hot` is `hasCursor || hover`. So the
-                // current page wore the hover fill while the segments had focus and
-                // the selected fill when they did not — two different appearances
-                // for one state, flipping on every Tab and every arrow. That is the
-                // "it does not reliably display which page you are on" report.
-                //
-                // Selection is now painted by `value` alone and never changes. Focus
-                // is drawn as a ring around the whole group below, which is additive:
-                // it says where the keyboard is without touching what is selected.
-                cursorIndex: -1
-                focusable: false
-                // The kit's gap between buttons, not ButtonGroup's `md`: the
-                // group is built for a dense row of options in a form, and at
-                // 6 px three page tabs read as one control split in three.
                 spacing: Commons.Style.spacing.controlGap
-                foreground: root.foreground
-                fontFamily: root.fontFamily
-                onChanged: function (next) {
-                  root.focusStop = ViewModel.FOCUS_SEGMENTS
-                  root.setView(next)
+
+                Repeater {
+                  model: [
+                    { value: "overview", label: "Overview" },
+                    { value: "devices", label: "Devices" },
+                    { value: "clients", label: "Clients" }
+                  ]
+                  delegate: Button {
+                    required property var modelData
+                    text: modelData.label
+                    selected: root.view === modelData.value
+                    bordered: false
+                    focusable: false
+                    foreground: root.foreground
+                    fontFamily: root.fontFamily
+                    onClicked: {
+                      root.focusStop = ViewModel.FOCUS_SEGMENTS
+                      root.setView(modelData.value)
+                    }
+                  }
                 }
-                // The host's gallery also wires `onHovered` so the mouse drags the
-                // panel cursor onto the group (GalleryPanel.qml:1055-1061), and this
-                // deliberately does not. There, the group sits in a form of rows
-                // where hover-follows-cursor is natural. Here it is three chips at
-                // the TOP of a panel whose content is below them, so the mouse
-                // crosses it on the way to everything — and stealing the focus stop
-                // in passing would move Tab's starting point without the user
-                // having asked for anything.
-                //
-                // A CLICK still sets it, in `onChanged` above, which is the case
-                // where the user did ask.
               }
           }
 

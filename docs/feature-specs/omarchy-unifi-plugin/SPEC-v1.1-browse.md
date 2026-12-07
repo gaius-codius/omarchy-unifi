@@ -41,7 +41,7 @@ otherwise undiscoverable.
 |---|---|
 | D1 | The pages ship **in v1**. Phase 13 (manual QA, packaging, release) runs after them, so the manual observations are made once, against the final panel. |
 | D2 | Navigation is a **segmented control** at the top of the panel — Overview / Devices / Clients — not a drill-in stack and not a second bar item. |
-| D3 | Client rows show **name, IP and uplink**; the MAC address appears only when a row is expanded. |
+| D3 | Client rows show **name, IP and uplink**; the MAC address appears only when a row is expanded. (SPEC-AMD-15: the row is now name and IP only; the uplink is in the detail.) |
 | D4 | Per-device detail **is** fetched, reversing an earlier recommendation. See §4. |
 | D5 | The **private controller API is deferred**, not rejected. See §11. |
 
@@ -356,11 +356,32 @@ line** — the bands, each carrying its transmit-retry rate only where the
 controller reports one.
 
 *Client row:* name and IP; type word, "via <uplink device name>", and
-connected-since as a relative time.
+connected-since as a relative time. *(Superseded by SPEC-AMD-15 below: one line,
+connected-since in the detail.)*
 *Client detail:* MAC address, access type, and the absolute `connectedAt`.
 *Amended by SPEC-AMD-7, 2026-09-08:* and the client's **IP address**, labelled —
 it is on the collapsed row as unlabelled context, which is legible at a glance
 and not something a reader can act on.
+
+*Amended by SPEC-AMD-15, 2026-12-03:* **a client row is one line: the
+client's name, and its IP address** in a fixed column at the right edge, sized to
+fit any IPv4 address so an address is never elided. The type word, the uplink
+and connected-since leave the row for the detail, which gains a **Type** row; the
+Connected value there reads as the absolute instant followed by the relative
+time, and REQ-B17 still governs it. The page's chips still filter on type and on
+a device (SPEC-AMD-14). The device row keeps its two lines. With every field on
+it, the row was busy rather than informative: the type and uplink repeated down
+the whole list, and the page's own filters already answer both questions.
+
+The same amendment changes three things above the lists. The panel header draws
+**no health glyph** — the bar item carries REQ-001's glyph, and the header
+repeated it — so the **verdict word takes the colour** instead: the theme's
+urgent colour for degraded and critical, the dim colour for unknown, plain
+foreground for healthy (an all-clear is not drawn in the alert colour; the word
+still says the condition, UX-002). **Refresh** and the **page tabs** drop their
+outlines: the panel's own border is the container, and the controls inside it
+are told apart by fill — the selected tab keeps the kit's selected fill, and
+the keyboard's focus ring around the tabs is unchanged.
 
 **REQ-B15 — keyboard (extends UX-008).** Tab cycles Refresh → segmented control
 → search → list → Open UniFi and wraps. *Amended by SPEC-AMD-12, 2026-09-18:*
