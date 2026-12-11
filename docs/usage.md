@@ -13,6 +13,9 @@ condition in words.
 | Dimmed | Unknown or stale reading |
 | Short bar in the opposite corner | The last refresh failed, but the displayed reading is still current |
 
+In the panel, the health word under the site name takes the same colour: urgent
+when degraded or critical, dimmed when unknown, plain when healthy.
+
 A refresh failure and a reported network problem are separate states. The
 [known gateway limitation](../README.md#before-you-install) can prevent the
 “all gateways down” state from being available.
@@ -36,18 +39,22 @@ Device rows expand to show firmware and update availability, addresses, CPU,
 memory, throughput, upstream and downstream connections, client counts, and
 port or radio information. Ports are drawn as one mark each — filled when the
 link is up, outlined when it is down, underlined when the port carries PoE —
-with the same counts written out beside them. Client rows show addresses, MAC
-addresses, access type and connection time. Availability depends on what the
-controller reports.
+with the same counts written out beside them. When clients sit behind a device,
+its **Clients** row carries **Show ›**: click it, or press `c`, to open Clients
+filtered to that device.
+
+A client row is the client's name with its IP address at the right. Expand it
+for the MAC address, connection type, access type, the device it connects
+through, and when it connected. Availability depends on what the controller
+reports.
 
 A device's status word is printed only when it is not "Online", so a healthy
 list leaves that column empty and anything wrong is the only thing in it.
-Clients always show their connection type, because neither wired nor wireless
-is the expected value.
 
 Search matches text without regard to case; it doesn't use fuzzy matching.
-Devices filter by role, and Clients by connection type. Filters stay active
-until cleared. Refreshes preserve the list's scroll position; changing the
+Devices filter by role. Clients filter by connection type, or by the device
+they connect through (the **via** chip, added when you open a device's
+clients). Filters stay active until cleared. Refreshes preserve the list's scroll position; changing the
 search or filter returns it to the top.
 
 If a list is bounded, the panel shows both the visible count and the reported
@@ -67,6 +74,7 @@ in expanded rows, not in logs, warnings or `status` output.
 | `f` | Cycle the current page's filter |
 | Up / Down | Move through the list; elsewhere, move between controls |
 | Enter | Expand a row, or open an Inventory row on Overview |
+| `c` | On Devices, open the expanded device's clients |
 | `r` | Refresh |
 | `d` | Show or hide Details |
 | `?` | Show or hide the key legend |
@@ -79,7 +87,7 @@ Overview, `/` opens Devices with the caret in its search field. Leaving the sear
 keyboard navigation to the panel. The full list above is behind **? keys** at
 the foot of the panel.
 
-**Refresh** is the ↻ button beside the timestamp in the panel's header.
+**Refresh** is the ↻ button at the top right of the panel's header.
 **Open UniFi** is the last thing in the panel, because it is the one action that
 leaves it. **Details** — site, controller, site id, helper version and
 configuration generation — is collapsed by default and opens itself whenever
