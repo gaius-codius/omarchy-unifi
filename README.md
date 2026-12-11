@@ -18,9 +18,11 @@ checks across three Omarchy themes including one light theme.
 Expand a device to see its firmware, addresses, uplink, CPU and memory,
 throughput, and its ports or radios. A switch shows every port as a square:
 filled when up, outlined when down, and underlined when it carries PoE.
+**Show** beside a device's client count opens the clients behind it.
 
 <p align="center">
-  <img src="docs/images/unifi-device-switch.png" alt="An expanded UniFi switch showing its details and its ports" width="31%">
+  <img src="docs/images/unifi-device-switch.png" alt="An expanded UniFi switch showing its details, its client count and its ports" width="31%">
+  <img src="docs/images/unifi-device-clients.png" alt="The Clients page filtered to the clients behind one switch" width="31%">
   <img src="docs/images/unifi-device-ap.png" alt="An expanded UniFi access point showing its details and radios" width="31%">
 </p>
 
@@ -97,8 +99,9 @@ condition in words. Click it to open the panel:
 
 - Check site health, offline devices and available WAN information in **Overview**.
 - Search and filter **Devices**, then expand a row for firmware, resource usage,
-  connections, ports and radios.
-- Browse **Clients** to see addresses, connection types and connection times.
+  connections, ports and radios, or to open the clients behind that device.
+- Browse **Clients** by name and IP address; expand a row for its connection
+  type, uplink device and connection time.
 
 Click an address, MAC address or site ID to copy it. **Open UniFi** opens the
 controller dashboard. Missing metrics read “unknown”. If a list is incomplete,
